@@ -93,7 +93,7 @@ async def test_initialize_stops_before_runtime_setup_and_retries_at_head(tmp_pat
             await manager.initialize()
         install.assert_not_called()
         manager.write_space_model_providers.assert_not_awaited()
-        manager._initialize_managed_schema.assert_awaited_once()
+        manager._initialize_managed_schema.assert_not_awaited()
         manager._enable_sqlite_foreign_keys_after_migration.assert_not_awaited()
         checkpoint.side_effect = None
         await manager.initialize()

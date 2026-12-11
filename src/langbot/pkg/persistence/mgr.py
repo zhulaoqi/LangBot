@@ -238,7 +238,12 @@ class PersistenceManager:
             install(engine.sync_engine)
             return
 
-        await self._initialize_managed_schema()
+        # Operators apply schema from sql/ by hand. Startup must not create tables
+        # or run Alembic. The explicit release migration command still calls
+        # _initialize_managed_schema.
+        self.ap.logger.info('Automatic schema migration is disabled. Apply scripts in sql/ manually.')
+        if engine.dialect.name == 'postgresql':
+            await self._install_oss_postgres_tenant_scope_if_recorded()
         await self._database_manager().checkpoint_after_migration()
         await self._enable_sqlite_foreign_keys_after_migration()
         from .resource_urls import install
@@ -331,6 +336,27 @@ class PersistenceManager:
         async with self.get_db_engine().connect() as conn:
             table_names = await conn.run_sync(lambda sync_conn: set(sqlalchemy.inspect(sync_conn).get_table_names()))
         return not table_names
+
+    async def _install_oss_postgres_tenant_scope_if_recorded(self) -> None:
+        """Attach the OSS tenant setting when a manual schema already recorded it."""
+
+        engine = self.get_db_engine()
+        try:
+            async with engine.connect() as conn:
+                workspace_uuid = await conn.scalar(
+                    sqlalchemy.select(metadata.Metadata.value).where(
+                        metadata.Metadata.key == _OSS_WORKSPACE_METADATA_KEY,
+                    )
+                )
+        except Exception:
+            self.ap.logger.warning('PostgreSQL schema is not ready. Apply sql/ scripts manually, then restart.')
+            return
+        if not isinstance(workspace_uuid, str) or not workspace_uuid.strip():
+            self.ap.logger.warning(
+                'metadata.oss_workspace_uuid is not set. Apply sql/ scripts manually before tenant queries.'
+            )
+            return
+        await self._install_oss_postgres_tenant_scope()
 
     async def _install_oss_postgres_tenant_scope(self) -> None:
         """Default every OSS PostgreSQL transaction to its singleton Workspace."""
