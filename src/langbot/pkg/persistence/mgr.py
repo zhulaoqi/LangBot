@@ -1656,9 +1656,6 @@ class PersistenceManager:
             )
         )
         workspace_uuids = workspace_result.scalars().all()
-        if len(workspace_uuids) == 0:
-            self.ap.logger.info('No local Workspace yet. Skip the Space model provider until one exists.')
-            return
         if len(workspace_uuids) != 1:
             raise RuntimeError(
                 f'The fixed LangBot Models provider requires exactly one local Workspace; found {len(workspace_uuids)}'
