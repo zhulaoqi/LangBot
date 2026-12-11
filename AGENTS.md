@@ -86,7 +86,7 @@ Config keys in `data/config.yaml` / `src/langbot/templates/config.yaml`: `plugin
 
 ## Change Rules
 
-- New schema changes use Alembic under `src/langbot/pkg/persistence/alembic/versions/`. LangBot 4.x does not support upgrading 3.x databases.
+- This fork does not create tables or run Alembic on startup. Schema changes and rows required before startup go in a new `sql/VYYYYMMDDHHMM__description.sql` for an operator to apply by hand. Do not edit a script after it has been applied, do not add `sql/README.md`, and tell the user which file to run. See `.cursor/rules/manual-sql.mdc`. LangBot 4.x does not support upgrading 3.x databases.
 - Platform adapters only translate platform protocols; pipeline and business logic belong in `pkg/pipeline/` or services.
 - Module boundaries (`scripts/gates/module_graph.json`): runtime imports across `src/langbot/pkg/` must follow layer direction (`foundation` -> `infrastructure` -> `domain` -> `orchestration` -> `interface` -> `bootstrap`) and avoid `private_submodules`; put type-only references under `if typing.TYPE_CHECKING:` and never add entries to shrink-only `legacy_upward_depends_on`. Verify with `python scripts/gates/check_module_graph.py`.
 - Storage boundaries: keep SQLite/PostgreSQL dialects, drivers, `.dialect.name` checks, dialect SQL functions, and raw `get_db_engine().connect()/begin()` inside `src/langbot/pkg/persistence/`; HTTP controllers must go through services rather than importing `sqlalchemy` or `pkg/persistence`.
@@ -162,6 +162,8 @@ This fork is maintained in two places. After a change, commit when the work is c
 - `gitlab`: `git@gitlab.yeahmobi.com:yeahcloudadrd/LangBot.git`
 
 Reply to the user in Simplified Chinese.
+
+Schema changes are manual. When a change adds or alters tables, or adds rows the process needs before it can start, add a new script under `sql/` and tell the user to execute it against the `langbot` database. Startup must not apply it.
 
 ## Principles
 
