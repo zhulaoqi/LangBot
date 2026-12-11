@@ -1259,6 +1259,8 @@ const zhHans = {
     fieldRequired: '此字段为必填项',
     or: '或',
     loginWithSpace: '使用 LangBot 账号登录',
+    loginWithFeishu: '通过飞书登录',
+    feishuLoginFailed: '飞书登录失败，请重试',
     spaceLoginRecommended: '推荐：使用官方提供的稳定模型 API 和云服务',
     loginLocal: '使用本地账号登录',
     loginWithPassword: '通过密码登录',
@@ -3976,6 +3978,7 @@ const zhHans = {
     adminAccountNote: '您在此处初始化使用的账号将作为管理员账号',
     register: '注册',
     initWithSpace: '通过 LangBot 账号初始化',
+    loginWithFeishu: '通过飞书登录',
     spaceRecommended: '推荐：使用官方提供的稳定模型 API 和云服务',
     spaceInfoTip1: 'Space 提供统一的账户鉴权服务，不会上传您的任何敏感信息。',
     spaceInfoTip2:

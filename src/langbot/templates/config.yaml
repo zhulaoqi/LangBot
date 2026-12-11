@@ -1,3 +1,9 @@
+feishu:
+    # Enterprise WebUI login. Set FEISHU__APP_ID and FEISHU__APP_SECRET in Apollo.
+    # Leave the secret empty here. The redirect URL is {api.webui_url}/api/v1/user/feishu/callback.
+    enabled: false
+    app_id: ''
+    app_secret: ''
 api:
     host: '0.0.0.0'
     port: 5300

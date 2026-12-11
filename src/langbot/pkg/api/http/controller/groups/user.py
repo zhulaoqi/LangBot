@@ -13,6 +13,7 @@ from .. import group
 from .....entity.errors import account as account_errors
 from ...context import RequestContext
 from .....cloud.launch import SpaceLaunchError
+from ...service import feishu_auth
 from ...service.user import ControlPlaneDirectoryRequiredError, PublicRegistrationClosedError
 from ...service import totp as totp_module
 from .....utils import constants
@@ -114,6 +115,33 @@ class UserRouterGroup(group.RouterGroup):
         return self.http_status(403, 'edition_unsupported', 'Passkeys are only available in the OSS edition')
 
     async def initialize(self) -> None:
+        @self.route('/feishu/start', methods=['GET'], auth_type=group.AuthType.NONE)
+        async def _() -> str:
+            try:
+                return quart.redirect(feishu_auth.authorize_url(self.ap))
+            except feishu_auth.FeishuLoginError as error:
+                return self.http_status(400, 'feishu_not_configured', str(error))
+
+        @self.route('/feishu/callback', methods=['GET'], auth_type=group.AuthType.NONE)
+        async def _() -> str:
+            error_url = feishu_auth.browser_failure_url(self.ap)
+            code = quart.request.args.get('code', '').strip()
+            state = quart.request.args.get('state', '').strip()
+            try:
+                feishu_auth.verify_state(self.ap, state)
+                if not code:
+                    raise feishu_auth.FeishuLoginError('Feishu login code missing')
+                profile = feishu_auth.exchange_profile(self.ap, code)
+                token = await self.ap.user_service.login_with_feishu(profile)
+            except feishu_auth.FeishuLoginError:
+                return quart.redirect(error_url)
+            except Exception:
+                logger = getattr(self.ap, 'logger', None)
+                if logger is not None:
+                    logger.exception('Feishu login failed')
+                return quart.redirect(error_url)
+            return quart.redirect(feishu_auth.browser_success_url(self.ap, token))
+
         @self.route('/init', methods=['GET', 'POST'], auth_type=group.AuthType.NONE)
         async def _() -> str:
             if quart.request.method == 'GET':

@@ -103,13 +103,14 @@ export default function Login() {
         navigate('/register');
         return;
       }
-      setShowLocalLogin(res.password_login_enabled !== false);
-      setShowSpaceLogin(res.space_login_enabled !== false);
+      setShowLocalLogin(true);
+      setShowSpaceLogin(false);
       // Passkeys are OSS-only: the core reports explicit false on cloud, so an
       // absent flag must not be read as "enabled".
-      setShowPasskeyLogin(
-        res.passkey_login_enabled === true || res.passkey_supported === true,
-      );
+      setShowPasskeyLogin(false);
+      if (new URLSearchParams(window.location.search).get('feishu_error')) {
+        toast.error(t('common.feishuLoginFailed'));
+      }
       setLoading(false);
 
       // Also check if already logged in
@@ -488,46 +489,19 @@ export default function Login() {
             </form>
           ) : (
             <>
-              {/* Space and password login are per-account capabilities. */}
-              {showSpaceLogin && (
-                <div className="space-y-3">
-                  <Button
-                    type="button"
-                    className="w-full cursor-pointer"
-                    onClick={handleSpaceLoginClick}
-                    disabled={spaceLoading}
-                  >
-                    {spaceLoading ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Layers className="mr-2 h-4 w-4" />
-                    )}
-                    {t('common.loginWithSpace')}
-                  </Button>
-                </div>
-              )}
+              <div className="space-y-3">
+                <Button
+                  type="button"
+                  className="w-full cursor-pointer"
+                  onClick={() => {
+                    window.location.href = '/api/v1/user/feishu/start';
+                  }}
+                >
+                  {t('common.loginWithFeishu')}
+                </Button>
+              </div>
 
-              {showPasskeyLogin && (
-                <div className="space-y-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full cursor-pointer"
-                    onClick={handlePasskeyLogin}
-                    disabled={passkeyLoading}
-                  >
-                    {passkeyLoading ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Fingerprint className="mr-2 h-4 w-4" />
-                    )}
-                    {t('common.loginWithPasskey')}
-                  </Button>
-                </div>
-              )}
-
-              {/* Divider - only show if both login methods are available */}
-              {(showSpaceLogin || showPasskeyLogin) && showLocalLogin && (
+              {showLocalLogin && (
                 <div className="relative">
                   <div className="absolute inset-0 flex items-center">
                     <span className="w-full border-t" />

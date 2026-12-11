@@ -27,6 +27,7 @@ from webauthn.helpers.structs import (
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ....entity.persistence import user
+from ....entity.persistence.feishu import FeishuIdentity
 from ....entity.persistence import passkey
 from . import totp as totp_service_module
 from ....entity.persistence.workspace import MembershipRole, MembershipStatus, WorkspaceMembership
@@ -495,6 +496,86 @@ class UserService:
             )
 
         return jwt.encode(payload, jwt_secret, algorithm='HS256')
+
+    async def login_with_feishu(self, profile: dict[str, str]) -> str:
+        """Bind a Feishu user to a local account and return a session token.
+
+        The first Feishu user becomes the workspace owner. Later Feishu users
+        join the same workspace as developers. An existing email account is
+        reused instead of creating a second user.
+        """
+
+        open_id = profile.get('open_id', '').strip()
+        if not open_id:
+            raise ValueError('Feishu profile is missing open_id')
+        raw_email = profile.get('email', '').strip()
+        normalized_email = normalize_email(raw_email) if raw_email else f'{open_id.lower()}@feishu.local'
+        display_name = (profile.get('name') or '').strip() or None
+
+        async with self._create_user_lock:
+            async with self._session_factory()() as session:
+                async with session.begin():
+                    identity = await session.scalar(
+                        sqlalchemy.select(FeishuIdentity).where(FeishuIdentity.open_id == open_id)
+                    )
+                    if identity is None:
+                        account = await session.scalar(
+                            sqlalchemy.select(user.User).where(user.User.normalized_email == normalized_email)
+                        )
+                        if account is not None:
+                            linked = await session.scalar(
+                                sqlalchemy.select(FeishuIdentity).where(FeishuIdentity.account_uuid == account.uuid)
+                            )
+                            if linked is not None:
+                                raise ValueError('This email is already linked to another Feishu user')
+                        if account is None:
+                            existing_count = int(
+                                (
+                                    await session.scalar(
+                                        sqlalchemy.select(sqlalchemy.func.count()).select_from(user.User)
+                                    )
+                                )
+                                or 0
+                            )
+                            account = self._new_account(
+                                normalized_email,
+                                await self._hash_password(secrets.token_urlsafe(32)),
+                            )
+                            session.add(account)
+                            await session.flush()
+                            if existing_count == 0:
+                                await self.ap.workspace_service.bootstrap_local_account(account.uuid, session=session)
+                            else:
+                                workspace = await self.ap.workspace_service.ensure_singleton_workspace(session=session)
+                                session.add(
+                                    WorkspaceMembership(
+                                        uuid=str(uuid.uuid4()),
+                                        workspace_uuid=workspace.uuid,
+                                        account_uuid=account.uuid,
+                                        role=MembershipRole.DEVELOPER.value,
+                                        status=MembershipStatus.ACTIVE.value,
+                                        source='local',
+                                        joined_at=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None),
+                                        projection_revision=0,
+                                    )
+                                )
+                        identity = FeishuIdentity(
+                            open_id=open_id,
+                            union_id=profile.get('union_id') or None,
+                            tenant_key=profile.get('tenant_key') or None,
+                            account_uuid=account.uuid,
+                            display_name=display_name,
+                        )
+                        session.add(identity)
+                    else:
+                        account = await session.scalar(
+                            sqlalchemy.select(user.User).where(user.User.uuid == identity.account_uuid)
+                        )
+                        if account is None:
+                            raise ValueError('Feishu account is not linked to a user')
+                    self._require_active_account(account)
+                    token = await self.generate_jwt_token(account)
+                return token
 
     async def verify_jwt_token(self, token: str) -> str:
         account = await self.get_authenticated_account(token, allow_unresolved_legacy=True)

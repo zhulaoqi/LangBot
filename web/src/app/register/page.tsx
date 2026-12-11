@@ -22,12 +22,7 @@ import {
 import { useEffect, useState } from 'react';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, Loader2, Info, Layers } from 'lucide-react';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Mail, Lock, Loader2 } from 'lucide-react';
 import langbotIcon from '@/app/assets/langbot-logo.webp';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +38,6 @@ const formSchema = (t: (key: string) => string) =>
 export default function Register() {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [spaceLoading, setSpaceLoading] = useState(false);
   const [passwordRegistrationEnabled, setPasswordRegistrationEnabled] =
     useState(true);
 
@@ -64,6 +58,10 @@ export default function Register() {
       )
       .catch(() => setPasswordRegistrationEnabled(true));
   }, []);
+
+  function startFeishuLogin() {
+    window.location.href = '/api/v1/user/feishu/start';
+  }
 
   function getIsInitialized() {
     httpClient
@@ -92,26 +90,6 @@ export default function Register() {
       });
   }
 
-  // Space OAuth redirect handler
-  const handleSpaceLoginClick = async () => {
-    setSpaceLoading(true);
-
-    try {
-      // Build the redirect URI to the OAuth callback page
-      const currentOrigin = window.location.origin;
-      const redirectUri = `${currentOrigin}/auth/space/callback`;
-
-      // Get the authorization URL from backend
-      const response = await httpClient.getSpaceAuthorizeUrl(redirectUri);
-
-      // Redirect to Space authorization page
-      window.location.href = response.authorize_url;
-    } catch {
-      toast.error(t('common.spaceLoginFailed'));
-      setSpaceLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-neutral-900">
       <Card className="w-[375px] shadow-lg dark:shadow-white/10">
@@ -135,36 +113,14 @@ export default function Register() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* Space Login - Recommended */}
           <div className="space-y-3">
             <Button
               type="button"
               className="w-full cursor-pointer"
-              onClick={handleSpaceLoginClick}
-              disabled={spaceLoading}
+              onClick={startFeishuLogin}
             >
-              {spaceLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Layers className="mr-2 h-4 w-4" />
-              )}
-              {t('register.initWithSpace')}
+              {t('register.loginWithFeishu')}
             </Button>
-            <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1">
-              {t('register.spaceRecommended')}
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Info className="h-3.5 w-3.5 cursor-pointer hover:text-foreground transition-colors" />
-                </PopoverTrigger>
-                <PopoverContent side="right" className="w-80 text-sm">
-                  <ul className="space-y-2 list-disc list-inside text-muted-foreground">
-                    <li>{t('register.spaceInfoTip1')}</li>
-                    <li>{t('register.spaceInfoTip2')}</li>
-                    <li>{t('register.spaceInfoTip3')}</li>
-                  </ul>
-                </PopoverContent>
-              </Popover>
-            </p>
           </div>
 
           {passwordRegistrationEnabled && (
