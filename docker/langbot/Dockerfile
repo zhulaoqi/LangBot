@@ -2,10 +2,12 @@ FROM node:22-alpine AS web
 
 ARG NPM_REGISTRY_URL=https://registry.npmjs.org/
 WORKDIR /web
-COPY web/package.json web/package-lock.json ./
-RUN npm ci --registry "${NPM_REGISTRY_URL}"
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN npm install -g pnpm@8.9.2 --registry "${NPM_REGISTRY_URL}" \
+    && pnpm config set registry "${NPM_REGISTRY_URL}" \
+    && pnpm install --frozen-lockfile
 COPY web/ ./
-RUN npx vite build
+RUN pnpm exec vite build
 
 FROM 172.30.10.185:15000/common/python:3.13-slim
 
