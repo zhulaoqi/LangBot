@@ -1,0 +1,25 @@
+---
+description: 中文沟通，并把每次改动提交后同时推到 GitHub 与 GitLab
+alwaysApply: true
+---
+
+# 双远程与中文沟通
+
+和用户的所有回复使用简体中文。
+
+本仓库有两个远程，改动完成后都要推上去：
+
+- `origin`：`git@github.com:zhulaoqi/LangBot.git`
+- `gitlab`：`git@gitlab.yeahmobi.com:yeahcloudadrd/LangBot.git`
+
+完成代码改动后：
+
+1. 有文件变化才提交。提交说明用 `<type>(<scope>): <subject>`。
+2. 不要提交密钥、`.env` 或凭证。
+3. 先 `git push origin HEAD`，再 `git push gitlab HEAD`。
+4. 禁止 force push，禁止 `--no-verify`。远程不存在时用普通 push 建立分支，不要改写历史。
+
+```bash
+git push origin HEAD
+git push gitlab HEAD
+```

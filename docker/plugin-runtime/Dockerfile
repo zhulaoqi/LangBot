@@ -1,0 +1,17 @@
+FROM 172.30.10.185:15000/common/python:3.13-slim
+
+ARG PYPI_INDEX_URL=https://pypi.org/simple
+ENV APP_HOME /dianyi/app/langbot-plugin-runtime
+ENV PATH="${APP_HOME}/.venv/bin:$PATH"
+
+WORKDIR $APP_HOME
+COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY sdk ./sdk
+COPY src ./src
+COPY docker/plugin-runtime/start.sh $APP_HOME/start.sh
+RUN pip install --no-cache-dir --index-url "${PYPI_INDEX_URL}" uv \
+    && uv sync --frozen --no-dev --default-index "${PYPI_INDEX_URL}" \
+    && chmod 755 $APP_HOME/start.sh
+
+EXPOSE 5400
+CMD ["bash", "-c", "$APP_HOME/start.sh"]

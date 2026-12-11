@@ -117,6 +117,11 @@ def main():
         print('Python 3.10.1 or higher is required. Current version:', sys.version)
         sys.exit(1)
 
+    # Container start.sh sets LANGBOT_APOLLO_ENV. Bare launches leave it unset and skip Apollo.
+    from langbot.pkg.apollo import load_apollo
+
+    load_apollo()
+
     # Set up the working directory
     # When installed as a package, we need to handle the working directory differently
     # We'll create data directory in current working directory if not exists

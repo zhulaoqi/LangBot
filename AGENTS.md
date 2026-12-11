@@ -154,6 +154,15 @@ EBA adapters live in `src/langbot/pkg/platform/adapters/<platform>/`. `pkg/platf
 - A false Box "no backend" often means Docker is running but the current user lacks Docker socket permission.
 - Do not confuse external MCP servers LangBot connects to (`pkg/provider/tools/loaders/mcp.py`) with LangBot's own `/mcp` server (`pkg/api/mcp/`).
 
+## Fork Remotes
+
+This fork is maintained in two places. After a change, commit when the work is complete and push the same commit to both remotes. Do not force-push.
+
+- `origin`: `git@github.com:zhulaoqi/LangBot.git`
+- `gitlab`: `git@gitlab.yeahmobi.com:yeahcloudadrd/LangBot.git`
+
+Reply to the user in Simplified Chinese.
+
 ## Principles
 
 - Keep it simple, stupid.
