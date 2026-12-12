@@ -25,6 +25,18 @@ export interface ResponseData<T = unknown> {
   timestamp: number;
 }
 
+/**
+ * Join an API path onto a client base URL.
+ * A base of `/` must stay same-origin. Concatenating it produces `//api/...`,
+ * which the browser treats as a request to the host named `api`.
+ */
+export function apiURL(baseURL: string, path: string): string {
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  const base = baseURL.replace(/\/+$/, '');
+  if (!base) return normalized;
+  return `${base}${normalized}`;
+}
+
 export interface RequestConfig extends AxiosRequestConfig {
   isSSR?: boolean; // 服务端渲染标识
   retry?: number; // 重试次数
@@ -214,7 +226,7 @@ export abstract class BaseHttpClient {
     if (!token) return false;
     try {
       const response = await axios.get(
-        `${this.baseURL}/api/v1/user/check-token`,
+        apiURL(this.baseURL, '/api/v1/user/check-token'),
         {
           headers: { Authorization: `Bearer ${token}` },
           timeout: 10000,
