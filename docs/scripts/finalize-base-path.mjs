@@ -50,9 +50,12 @@ export async function finalizeBasePath(publicRoot = PUBLIC_ROOT) {
     let content = await readFile(file, "utf8");
     const before = content;
     for (const [source, destination] of replacements) content = content.replaceAll(source, destination);
+    const hostedDocs = `${LINK_ORIGIN}${BASE_PATH}`;
+    const officialDocs = `${ORIGIN}${BASE_PATH}`;
     content = content
-      .replaceAll(`${ORIGIN}/sitemap.xml`, `${LINK_ORIGIN}${BASE_PATH}/sitemap.xml`)
-      .replaceAll(`${ORIGIN}/sitemap-alternates.xml`, `${LINK_ORIGIN}${BASE_PATH}/sitemap-alternates.xml`);
+      .replaceAll(`${ORIGIN}/sitemap.xml`, `${hostedDocs}/sitemap.xml`)
+      .replaceAll(`${ORIGIN}/sitemap-alternates.xml`, `${hostedDocs}/sitemap-alternates.xml`);
+    if (hostedDocs !== officialDocs) content = content.replaceAll(officialDocs, hostedDocs);
     content = prefixPublicAssets(content);
     if (content !== before) {
       await writeFile(file, content);
