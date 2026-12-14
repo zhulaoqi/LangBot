@@ -3,6 +3,7 @@ import { access, readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { flexsearchStaticClient } from "fumadocs-core/search/client/flexsearch-static";
+import { docsPublicBase } from "../scripts/docs-public-base.mjs";
 import { collectMdxDocuments } from "../scripts/prepare-fumapress.mjs";
 import { zhOnlyArticleRoutes } from "./article-routes.mjs";
 import { LANGS, PLATFORMS, SOURCES } from "../scripts/recipes-data.mjs";
@@ -14,6 +15,7 @@ const recipeDocuments = LANGS.length * (1 + SOURCES.length * PLATFORMS.length);
 const expectedDocuments = 338 + articleManifest.articles.length + recipeDocuments;
 
 const publicRoot = path.join(root, "dist/public");
+const docsBase = docsPublicBase();
 
 test("the documentation keeps a neutral base with custom section and TOC treatments", async () => {
   const css = await readFile(path.join(root, "src/app.css"), "utf8");
@@ -98,9 +100,9 @@ test("representative localized guides and canonical host are emitted", async () 
   }
   const sitemap = await readFile(path.join(publicRoot, "sitemap.xml"), "utf8");
   const robots = await readFile(path.join(publicRoot, "robots.txt"), "utf8");
-  assert.match(sitemap, /https:\/\/langbot\.app\/docs\//);
+  assert.match(sitemap, new RegExp(`${docsBase.replaceAll("/", "\\/")}/`));
   assert.doesNotMatch(sitemap, /https:\/\/docs\.langbot\.app\//);
-  assert.match(robots, /https:\/\/langbot\.app\/docs\/sitemap\.xml/);
+  assert.match(robots, new RegExp(`Sitemap: ${docsBase.replaceAll("/", "\\/")}/sitemap\\.xml`));
   assert.doesNotMatch(robots, /https:\/\/docs\.langbot\.app\//);
 });
 
@@ -178,7 +180,7 @@ test("all locales emit the OpenAPI surface with endpoint semantics", async () =>
     const representative = path.join(apiRoot, representativePath, "index.html");
     const html = await readFile(representative, "utf8");
     for (const semantic of semantics) assert.ok(html.includes(semantic), `${locale} page is missing ${semantic}`);
-    assert.ok(sitemap.includes(`https://langbot.app/docs/${locale}/api-reference/${encodedRepresentativePath}`));
+    assert.ok(sitemap.includes(`${docsBase}/${locale}/api-reference/${encodedRepresentativePath}`));
 
     const spec = JSON.parse(await readFile(path.join(root, `openapi/service-api-${locale}.json`), "utf8"));
     const tagOrder = [];
@@ -401,14 +403,15 @@ test("the exact 17 zh-only sources publish no fallback en or ja routes", async (
 
 test("every page emits a canonical and reciprocal available hreflangs", async () => {
   const sitemap = await readFile(path.join(publicRoot, "sitemap.xml"), "utf8");
-  const routes = new Set([...sitemap.matchAll(/<loc>https:\/\/langbot\.app\/docs(\/[^<]+)<\/loc>/g)].map((match) => match[1].replace(/\/$/, "")));
+  const docsLoc = new RegExp(`<loc>${docsBase.replaceAll("/", "\\/")}(\\/[^<]+)<\\/loc>`, "g");
+  const routes = new Set([...sitemap.matchAll(docsLoc)].map((match) => match[1].replace(/\/$/, "")));
   const allFiles = await collectHtmlRoutes(publicRoot);
   const localized = allFiles.filter((file) => routes.has(routeFromHtml(file)));
   for (const file of localized) {
     const route = routeFromHtml(file);
     const html = await readFile(file, "utf8");
     const canonical = extractHeadLinks(html, "canonical");
-    assert.deepEqual(canonical, [{ href: `https://langbot.app/docs${route}`, hreflang: undefined }], route);
+    assert.deepEqual(canonical, [{ href: `${docsBase}${route}`, hreflang: undefined }], route);
 
     const [, locale, ...suffixParts] = route.split("/");
     const suffix = suffixParts.join("/");
@@ -421,14 +424,14 @@ test("every page emits a canonical and reciprocal available hreflangs", async ()
       assert.deepEqual(Object.keys(actual).sort(), ["en", "ja", "x-default", "zh-CN"]);
       assert.equal(actual["x-default"], actual.en);
       for (const href of Object.values(actual)) {
-        const target = new URL(href).pathname.replace(/^\/docs/, "").replace(/\/$/, "");
+        const target = new URL(href, "https://langbot.app").pathname.replace(/^\/docs/, "").replace(/\/$/, "");
         assert.ok(routes.has(target), `${route} links to missing alternate ${target}`);
       }
     } else {
       const expected = {};
       for (const candidate of locales) {
         const candidateRoute = `/${candidate}/${suffix}`.replace(/\/$/, "");
-        if (routes.has(candidateRoute)) expected[hreflangByLocale[candidate]] = `https://langbot.app/docs${candidateRoute}`;
+        if (routes.has(candidateRoute)) expected[hreflangByLocale[candidate]] = `${docsBase}${candidateRoute}`;
       }
       expected["x-default"] = expected.en ?? expected["zh-CN"] ?? expected.ja;
       assert.deepEqual(actual, expected, route);
@@ -439,8 +442,8 @@ test("every page emits a canonical and reciprocal available hreflangs", async ()
 test("alternate sitemap is complete, reciprocal, and advertised", async () => {
   const sitemap = await readFile(path.join(publicRoot, "sitemap-alternates.xml"), "utf8");
   const robots = await readFile(path.join(publicRoot, "robots.txt"), "utf8");
-  assert.match(robots, /^Sitemap: https:\/\/langbot\.app\/docs\/sitemap\.xml$/m);
-  assert.match(robots, /^Sitemap: https:\/\/langbot\.app\/docs\/sitemap-alternates\.xml$/m);
+  assert.match(robots, new RegExp(`^Sitemap: ${docsBase.replaceAll("/", "\\/")}/sitemap\\.xml$`, "m"));
+  assert.match(robots, new RegExp(`^Sitemap: ${docsBase.replaceAll("/", "\\/")}/sitemap-alternates\\.xml$`, "m"));
 
   const blocks = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((match) => match[1]);
   const groups = new Map();
@@ -467,7 +470,7 @@ test("alternate sitemap is complete, reciprocal, and advertised", async () => {
     "articles/n8n-multi-platform-ai-chatbot",
     "articles/dify-langbot-rag-knowledge-base",
     "articles/welcome",
-  ]) assert.ok(sitemap.includes(`https://langbot.app/docs/en/${slug}`), `alternate sitemap missing ${slug}`);
+  ]) assert.ok(sitemap.includes(`${docsBase}/en/${slug}`), `alternate sitemap missing ${slug}`);
 });
 
 test("generated pages contain no internal .html route links", async () => {

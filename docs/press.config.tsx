@@ -12,12 +12,13 @@ import { createOpenAPI, type OpenAPIServer } from "fumadocs-openapi/server";
 import { Bot, ExternalLink } from "lucide-react";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { docsPublicBase } from "./scripts/docs-public-base.mjs";
 import { LocalePreferenceProvider } from "./src/locale-preference-provider";
 import { LocaleSearchDialog } from "./src/locale-search-dialog";
 
 const RECIPE_TITLE_FILLER = /\b(?:Connect|to|Build|a|AI|Bot|with)\b|^把|接入|^用 |搭建|机器人|を|に接続する|で|の|ボットを作る/g;
 
-const SITE_URL = "https://langbot.app/docs";
+const SITE_URL = docsPublicBase();
 const LOCALES = ["en", "zh", "ja"] as const;
 const MINTLIFY_LOCALE = { en: "en", zh: "cn", ja: "jp" } as const;
 const HREFLANG = { en: "en", zh: "zh-CN", ja: "ja" } as const;
@@ -505,6 +506,6 @@ export default defineConfig({
     robotsPlugin({
       rules: [{ userAgent: "*", allow: ["/", "/_next/"] }],
       sitemap: true,
-      additionalContent: "Sitemap: https://langbot.app/docs/sitemap-alternates.xml",
+      additionalContent: `Sitemap: ${SITE_URL}/sitemap-alternates.xml`,
     }),
   );

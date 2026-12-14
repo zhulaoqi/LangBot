@@ -5,11 +5,12 @@ import test from "node:test";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import { zhOnlyArticleRoutes } from "./article-routes.mjs";
+import { docsPublicBase } from "../scripts/docs-public-base.mjs";
 import { LANGS, PLATFORMS, SOURCES } from "../scripts/recipes-data.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const output = process.env.AGENT_TEST_OUTPUT ?? path.join(root, "dist/public");
-const base = "https://langbot.app/docs";
+const base = docsPublicBase();
 const locales = ["en", "zh", "ja"];
 const read = (file) => readFile(path.join(output, file), "utf8");
 const slug = (value) => value.replace(/\s+/g, "-").toLowerCase();
@@ -101,7 +102,7 @@ test("Markdown links and images resolve inside the embedded output", async () =>
     for (const link of links(unified().use(remarkParse).parse(text))) {
       if (!link.startsWith(base) && !/^\/(?:en|zh|ja|images|docs)\//.test(link)) continue;
       if (!link.startsWith(base)) { failures.push([url, link, "unscoped URL"]); continue; }
-      const target = new URL(link);
+      const target = new URL(link, "https://langbot.app");
       const file = decodeURIComponent(target.pathname.replace(/^\/docs\//, ""));
       try { await stat(path.join(output, file.includes(".") ? file : `${file}/index.html`)); }
       catch { failures.push([url, link, "missing target"]); }

@@ -3,13 +3,15 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { docsLinkOrigin } from "./docs-public-base.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_ROOT = path.join(ROOT, "dist/public");
+
 const ORIGIN = "https://langbot.app";
 const BASE_PATH = "/docs";
 // Empty DOCS_LINK_ORIGIN keeps links on the host that served the page.
-const LINK_ORIGIN = process.env.DOCS_LINK_ORIGIN ?? ORIGIN;
+const LINK_ORIGIN = docsLinkOrigin();
 const TEXT_EXTENSIONS = new Set([".html", ".md", ".txt", ".xml", ".json", ".js", ".css"]);
 
 async function collectTextFiles(directory) {

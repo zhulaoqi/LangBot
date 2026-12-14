@@ -11,9 +11,10 @@ import remarkGfm from "remark-gfm";
 import remarkStringify from "remark-stringify";
 import { parse as parseYaml } from "yaml";
 import { collectMdxDocuments, normalizeMdxContent } from "./prepare-fumapress.mjs";
+import { docsPublicBase } from "./docs-public-base.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-export const BASE = "https://langbot.app/docs";
+export const BASE = docsPublicBase();
 export const LOCALES = ["en", "zh", "ja"];
 const METHODS = /^(get|put|post|delete|patch|options|head|trace)$/;
 const encode = (value) => value.split("/").map(encodeURIComponent).join("/");
