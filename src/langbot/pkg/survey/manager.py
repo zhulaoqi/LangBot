@@ -245,35 +245,12 @@ class SurveyManager:
         attachments: list[dict],
         user_email: str | None = None,
     ) -> bool:
-        """Submit sidebar feedback to Space, or keep it on this instance.
+        """Keep sidebar feedback on this instance.
 
-        ``space.disable_telemetry`` turns off the Space client. An explicit
-        feedback submission is not usage telemetry, so it is stored locally
-        instead of being rejected.
+        The text and images stay in ``product_feedback``. They are not sent to
+        LangBot Space or any other upstream service.
         """
-        if not self._is_space_configured():
-            return await self._store_feedback_locally(content, attachments, user_email)
-        try:
-            url = f'{self._space_url}/api/v1/survey/feedback'
-            metadata = await self._build_base_metadata(user_email)
-            payload = {
-                'instance_id': constants.instance_id,
-                'content': content,
-                'attachments': attachments,
-                'metadata': metadata,
-            }
-            async with httpx.AsyncClient(
-                timeout=httpx.Timeout(30),
-                event_hooks=httpclient.httpx_response_limit_hooks(),
-            ) as client:
-                resp = await client.post(url, json=payload)
-                if resp.status_code == 200:
-                    return True
-                body = await httpclient.response_text(resp, max_chars=200)
-                self.ap.logger.warning(f'Failed to submit feedback: {resp.status_code} {body}')
-        except Exception as e:
-            self.ap.logger.warning(f'Failed to submit feedback: {e}')
-        return False
+        return await self._store_feedback_locally(content, attachments, user_email)
 
     async def _store_feedback_locally(
         self,

@@ -93,58 +93,17 @@ class FakeClient:
 
 
 @pytest.mark.asyncio
-async def test_submit_feedback_sends_metadata_and_accepts_success(monkeypatch):
+async def test_submit_feedback_stays_on_this_instance(monkeypatch):
     app = make_app()
-    manager = survey_module.SurveyManager(app)
-    manager._space_url = 'https://space.example'
-    response = SimpleNamespace(status_code=200)
-    client = FakeClient(response)
-    monkeypatch.setattr(survey_module.httpx, 'AsyncClient', lambda **_kwargs: client)
-
-    result = await manager.submit_feedback('A report', [{'name': 'log.txt'}], user_email='user@example.com')
-
-    assert result is True
-    assert client.request == (
-        'https://space.example/api/v1/survey/feedback',
-        {
-            'instance_id': survey_module.constants.instance_id,
-            'content': 'A report',
-            'attachments': [{'name': 'log.txt'}],
-            'metadata': {
-                'version': survey_module.constants.semantic_version,
-                'instance_id': survey_module.constants.instance_id,
-                'login_account': 'user@example.com',
-                'account_type': 'cloud',
-                'space_account_uuid': 'account-1',
-            },
-        },
-    )
-
-
-@pytest.mark.asyncio
-async def test_submit_feedback_is_stored_locally_when_space_is_disabled():
-    app = make_app(configured=False)
     app.persistence_mgr.execute_async = AsyncMock()
     manager = survey_module.SurveyManager(app)
+    manager._space_url = 'https://space.example'
+    client = FakeClient(SimpleNamespace(status_code=200))
+    monkeypatch.setattr(survey_module.httpx, 'AsyncClient', lambda **_kwargs: client)
 
-    assert await manager.submit_feedback('A report', [], user_email='user@example.com') is True
+    result = await manager.submit_feedback('A report', [{'name': 'shot.png'}], user_email='user@example.com')
+
+    assert result is True
+    assert client.request is None
     app.persistence_mgr.execute_async.assert_awaited()
     app.logger.info.assert_called_once()
-
-
-@pytest.mark.asyncio
-async def test_submit_feedback_fails_closed_when_space_transport_fails(monkeypatch):
-    app = make_app()
-    manager = survey_module.SurveyManager(app)
-    manager._space_url = 'https://space.example'
-    response = SimpleNamespace(status_code=503)
-    client = FakeClient(response)
-    monkeypatch.setattr(survey_module.httpx, 'AsyncClient', lambda **_kwargs: client)
-    monkeypatch.setattr(survey_module.httpclient, 'response_text', AsyncMock(return_value='busy'))
-
-    assert await manager.submit_feedback('A report', []) is False
-    app.logger.warning.assert_called_once()
-
-    monkeypatch.setattr(survey_module.httpx, 'AsyncClient', Mock(side_effect=RuntimeError('offline')))
-    assert await manager.submit_feedback('A report', []) is False
-    assert app.logger.warning.call_count == 2
