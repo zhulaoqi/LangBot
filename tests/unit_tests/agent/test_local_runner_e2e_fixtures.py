@@ -6,15 +6,15 @@ import pytest
 from langbot.pkg.agent.runner.descriptor import RunnerDescriptor
 from langbot.pkg.agent.runner.resource_builder import AgentResourceBuilder
 from langbot.pkg.api.http.context import ExecutionContext
-from tests.e2e.utils.local_agent import (
+from tests.e2e.test_local_runner_fake_provider import (
     E2E_KB_UUID,
     E2E_TOOL_NAME,
     LOCAL_RUNNER_ID,
-    FakeKnowledgeBase,
-    FakeRagManager,
-    FakeToolManager,
-    make_binding,
-    make_event,
+    _FakeKnowledgeBase,
+    _FakeRagManager,
+    _FakeToolManager,
+    _binding,
+    _event,
 )
 
 CONTEXT = ExecutionContext(instance_uuid='instance-test', workspace_uuid='workspace-test', placement_generation=1)
@@ -36,7 +36,7 @@ async def _resources(tool_mgr, rag_mgr, binding):
     app = SimpleNamespace(logger=Mock(), skill_mgr=None, tool_mgr=tool_mgr, rag_mgr=rag_mgr)
     return await AgentResourceBuilder(app).build_resources_from_binding(
         CONTEXT,
-        make_event(event_id='evt', conversation_id='conv', text='test'),
+        _event(event_id='evt', conversation_id='conv', text='test'),
         binding,
         descriptor,
     )
@@ -44,9 +44,9 @@ async def _resources(tool_mgr, rag_mgr, binding):
 
 @pytest.mark.asyncio
 async def test_fake_tool_is_projected_with_frozen_source_and_executed():
-    manager = FakeToolManager()
+    manager = _FakeToolManager()
     resources = await _resources(
-        manager, FakeRagManager(FakeKnowledgeBase()), make_binding(allowed_tool_names=[E2E_TOOL_NAME])
+        manager, _FakeRagManager(_FakeKnowledgeBase()), _binding(allowed_tool_names=[E2E_TOOL_NAME])
     )
     assert len(resources['tools']) == 1
     tool = resources['tools'][0]
@@ -67,9 +67,9 @@ async def test_fake_tool_is_projected_with_frozen_source_and_executed():
 
 @pytest.mark.asyncio
 async def test_fake_kb_is_projected_and_retrieved_with_execution_context():
-    kb = FakeKnowledgeBase()
-    manager = FakeRagManager(kb)
-    resources = await _resources(FakeToolManager(), manager, make_binding(allowed_kb_uuids=[E2E_KB_UUID]))
+    kb = _FakeKnowledgeBase()
+    manager = _FakeRagManager(kb)
+    resources = await _resources(_FakeToolManager(), manager, _binding(allowed_kb_uuids=[E2E_KB_UUID]))
     assert [item['kb_id'] for item in resources['knowledge_bases']] == [E2E_KB_UUID]
     resolved = await manager.get_knowledge_base_by_uuid(CONTEXT, E2E_KB_UUID)
     entries = await resolved.retrieve(CONTEXT, 'test', settings={'top_k': 1, 'filters': {}})
@@ -79,7 +79,7 @@ async def test_fake_kb_is_projected_and_retrieved_with_execution_context():
 
 def test_local_agent_package_excludes_alternate_virtualenvs(tmp_path, monkeypatch):
     import zipfile
-    from tests.e2e.utils import local_agent as fixtures
+    from tests.e2e import test_local_runner_fake_provider as fixtures
 
     source = tmp_path / 'source'
     source.mkdir()
@@ -88,7 +88,7 @@ def test_local_agent_package_excludes_alternate_virtualenvs(tmp_path, monkeypatc
         (source / name).mkdir()
         (source / name / 'not-plugin.py').write_text('pass')
     monkeypatch.setattr(fixtures, '_local_agent_repo', lambda: source)
-    package = fixtures.package_local_agent_plugin(tmp_path / 'package')
+    package = fixtures._package_local_agent_plugin(tmp_path / 'package')
     with zipfile.ZipFile(package) as archive:
         assert archive.namelist() == ['manifest.yaml']
 
@@ -98,7 +98,7 @@ async def test_failed_local_agent_boot_shuts_down_before_restoring_transport(mon
     import asyncio
     from unittest.mock import AsyncMock
     from langbot.pkg.core import boot
-    from tests.e2e.utils import local_agent as fixtures
+    from tests.e2e import test_local_runner_fake_provider as fixtures
 
     async def running():
         await asyncio.Event().wait()

@@ -140,16 +140,9 @@ def operations() -> list[Operation]:
             dict,
             True,
             principals=frozenset({PrincipalType.PROCESSOR}),
-            authorization_order='permission_first',
         ),
         Operation(
-            'schedule.reminder.list',
-            Permission.RESOURCE_VIEW,
-            list_reminders,
-            ReminderList,
-            dict,
-            principals=members,
-            authorization_order='permission_first',
+            'schedule.reminder.list', Permission.RESOURCE_VIEW, list_reminders, ReminderList, dict, principals=members
         ),
         Operation(
             'schedule.reminder.cancel',
@@ -159,7 +152,6 @@ def operations() -> list[Operation]:
             dict,
             True,
             principals=members,
-            authorization_order='permission_first',
         ),
     ]
 

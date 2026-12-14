@@ -63,11 +63,7 @@ def _extract(html: str, base: str) -> tuple[str, str, tuple[tuple[str, str], ...
     body = soup.find('main') or soup.find('article') or soup.body or soup
     links, seen = [], set()
     for anchor in body.find_all('a', href=True):
-        try:
-            target = urllib.parse.urldefrag(urllib.parse.urljoin(base, anchor['href'].strip())).url
-        except ValueError:
-            # Not an address, such as http://[server-ip]:8080/: the page is read without this link.
-            continue
+        target = urllib.parse.urldefrag(urllib.parse.urljoin(base, anchor['href'].strip())).url
         if target.startswith(('http://', 'https://')) and target not in seen and len(target) <= 500:
             seen.add(target)
             links.append((anchor.get_text(' ', strip=True)[:80], target))

@@ -63,8 +63,6 @@ class CommandManager:
         operator_list: list[operator.CommandOperator],
         operator: operator.CommandOperator = None,
         bound_plugins: list[str] | None = None,
-        *,
-        runner_id: str | None = None,
     ) -> typing.AsyncGenerator[command_context.CommandReturn, None]:
         """执行命令"""
 
@@ -83,24 +81,14 @@ class CommandManager:
 
         command_list = await self.ap.plugin_connector.list_commands(bound_plugins)
 
-        matches = [cmd for cmd in command_list if cmd.metadata.name == context.command]
-        # The Runtime dispatches by name to every bound plugin. A legacy pipeline
-        # call without an admitted runner must never reach a scoped handler.
-        if runner_id is not None or any(command_processor.command_runner_id(cmd) is not None for cmd in matches):
-            matches = [
-                cmd
-                for cmd in matches
-                if command_processor.command_runner_id(cmd) == runner_id
-                and runner_id != ''
-                and (bound_plugins is None or cmd.owner in bound_plugins)
-            ]
-            bound_plugins = [cmd.owner for cmd in matches]
-        if not matches:
+        for command in command_list:
+            if command.metadata.name == context.command:
+                self._apply_command_config(context, command)
+                async for ret in self.ap.plugin_connector.execute_command(context, bound_plugins):
+                    yield ret
+                break
+        else:
             yield command_context.CommandReturn(error=command_errors.CommandNotFoundError(context.command))
-            return
-        self._apply_command_config(context, matches[0])
-        async for ret in self.ap.plugin_connector.execute_command(context, bound_plugins):
-            yield ret
 
     @staticmethod
     def _apply_command_config(context: command_context.ExecuteContext, command: typing.Any) -> None:
@@ -221,11 +209,9 @@ class CommandManager:
         self,
         context: command_context.ExecuteContext,
         bound_plugins: list[str] | None = None,
-        *,
-        runner_id: str | None = None,
     ) -> typing.AsyncGenerator[command_context.CommandReturn, None]:
         """Execute a prepared command context."""
-        async for ret in self._execute(context, self.cmd_list, bound_plugins=bound_plugins, runner_id=runner_id):
+        async for ret in self._execute(context, self.cmd_list, bound_plugins=bound_plugins):
             yield ret
 
     async def execute(

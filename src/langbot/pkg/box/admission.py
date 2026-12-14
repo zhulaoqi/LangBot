@@ -136,8 +136,7 @@ class SandboxAdmissionController:
         """Validate entitlement freshness and install/renew one Runtime grant.
 
         With workspace credentials (Cloud mode with ``required_backend == 'e2b'``
-        and workspace-provided E2B credentials) or active platform pay-as-you-go
-        provisioning (``credential_source='platform'``), the workspace entitlement
+        and workspace-provided E2B credentials), the workspace entitlement
         snapshot is still resolved and freshness-checked, but the paid
         ``managed_sandbox`` feature is not required.
         """
@@ -170,7 +169,7 @@ class SandboxAdmissionController:
                 raise
 
             e2b = self.policy.required_backend == 'e2b'
-            if not (e2b and credential_source in ('workspace', 'platform')):
+            if not (e2b and credential_source == 'workspace'):
                 try:
                     self._require_managed_sandbox(snapshot)
                 except EntitlementUnavailableError:
@@ -181,7 +180,7 @@ class SandboxAdmissionController:
                     )
                     raise
 
-            if e2b and credential_source not in ('workspace', 'deployment', 'platform'):
+            if e2b and credential_source not in ('workspace', 'deployment'):
                 raise BoxAdmissionError('Configure workspace E2B connection settings to enable sandbox')
 
             grant = SandboxAdmissionGrant(

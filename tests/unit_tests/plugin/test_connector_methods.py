@@ -601,7 +601,7 @@ class TestRAGMethods:
             }
         )
 
-        result = await connector.call_rag_retrieve('author/engine', {'query': 'test'}, context=TEST_EXECUTION_CONTEXT)
+        result = await connector.call_rag_retrieve('author/engine', {'query': 'test'})
 
         connector.handler.retrieve_knowledge.assert_called_once_with('author', 'engine', '', {'query': 'test'})
         assert result == {

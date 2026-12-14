@@ -1,0 +1,26 @@
+---
+description: 上游同步必须以正式稳定标签为基线，禁止直接合并开发分支
+alwaysApply: true
+---
+
+# 稳定上游基线
+
+本仓库只基于 LangBot 官方最新正式稳定版维护，不以 `upstream/master`、
+开发版、RC 或 Beta 版本作为基线。
+
+同步上游时：
+
+1. 先从 GitHub Releases 确认最新的非 prerelease `vX.Y.Z` 标签。
+2. 记录当前基线和目标稳定标签，评估两者之间的正式发布差异。
+3. 只把目标稳定标签的内容合入本仓库，并保留本 fork 的部署、SQL、认证、
+   品牌、CI 和业务定制。
+4. 禁止直接执行 `git merge upstream/master`，也不要把
+   `X.Y.Z.devN`、RC、Beta 提交整体合入。
+5. 确实需要稳定版之后的新功能时，按具体 PR 或提交单独移植；必须说明依赖、
+   增加对应测试，并由用户明确确认范围。
+6. 不改写远程历史，不 force push。用普通向前提交完成稳定版升级，并按
+   `dual-remote.mdc` 推送两个远程。
+7. 升级后确认 `pyproject.toml` 是目标正式版本，运行受影响边界的 Core、
+   SDK、插件和 Web 验证。
+
+当前稳定基线：`v4.12.2`。

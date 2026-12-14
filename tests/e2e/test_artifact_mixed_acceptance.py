@@ -19,7 +19,7 @@ import yaml
 
 from tests.e2e import test_artifact_lifecycle_soak as soak
 from tests.e2e import test_network_file_plugin_runtime as network
-from tests.e2e.utils import runner_runtime as runtime
+from tests.e2e import test_runner_plugin_runtime as runtime
 from tests.utils.artifact_media import make_artifact_media
 
 
@@ -34,8 +34,11 @@ pytestmark = [
 
 network_process_env = network.network_process_env
 runner_e2e_tmpdir = network.runner_e2e_tmpdir
+runner_e2e_port = runtime.runner_e2e_port
+runner_runtime_ports = runtime.runner_runtime_ports
 base_network_config = network.runner_e2e_config_path
 runner_langbot_process = network.runner_langbot_process
+runner_client = runtime.runner_client
 _data = network._data
 
 
@@ -147,7 +150,7 @@ class DefaultRunner(Runner):
 """
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture(scope='session')
 def runner_runtime_process(runner_e2e_tmpdir, runner_runtime_ports):
     # Core and Runtime each use a distinct cwd and transfer location. Only
     # the registered plugin's real WebSocket protocol bridges requester and worker.
@@ -163,7 +166,7 @@ def runner_runtime_process(runner_e2e_tmpdir, runner_runtime_ports):
         instance.stop()
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture(scope='session')
 def runner_e2e_config_path(base_network_config, runner_e2e_tmpdir):
     assert os.environ.get('LANGBOT_CORE_NETWORK_BACKEND', 'host') == 'host', 'mixed lane currently uses the host Box'
     config = yaml.safe_load(base_network_config.read_text())
@@ -274,10 +277,10 @@ def test_real_mixed_media_sessions_and_published_output(
     runner_client, runner_langbot_process, runner_e2e_tmpdir, runner_e2e_config_path
 ):
     client, core = runner_client, runner_langbot_process
-    token = runtime.init_and_auth(client)
+    token = runtime._init_and_auth(client)
     core.token = token
     headers = soak._headers(token)
-    runtime.ensure_qa_plugin(client, token, runner_e2e_tmpdir / 'agent-runner-qa.zip')
+    runtime._ensure_qa_plugin(client, token, runner_e2e_tmpdir / 'agent-runner-qa.zip')
     observer = soak.StoreObserver(yaml.safe_load(runner_e2e_config_path.read_text()))
     workspace = observer.query("SELECT uuid FROM workspaces WHERE source='local'")[0]['uuid']
 
@@ -523,7 +526,7 @@ def test_real_mixed_media_sessions_and_published_output(
     for logfile in ('langbot.stdout.log', 'langbot.stderr.log'):
         shutil.copyfile(runner_e2e_tmpdir / logfile, runner_e2e_tmpdir / ('before-restart-' + logfile))
     assert core.start(), core.get_logs()
-    assert runtime.QA_RUNNER_ID in runtime.wait_for_runner(client, token)
+    assert runtime.QA_RUNNER_ID in runtime._wait_for_qa_runner(client, token)
     assert client.get(_url(output, '/content'), headers=headers).content == expected
     assert client.get(_url(output, '/content'), headers=second).status_code == 404
     again = _run_turn(client, agent, headers, 'alpha', [old_ref])

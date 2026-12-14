@@ -447,7 +447,6 @@ component_types = [
         template_files=[
             "{page_name}.yaml",
             "{page_name}.html",
-            "{page_name}.py",
         ],
         form_fields=[
             {

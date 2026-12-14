@@ -105,9 +105,7 @@ async def run_agent(ap, runtime, message, *, config, text, deliver, use_history,
         event_types=[event_type],
         runner_id=runner_id,
         runner_config=runner_config,
-        max_concurrent_runs=config.get('max_concurrent_runs', 0),
-        resource_policy=ResourcePolicyProjector.from_agent_config(
-            config,
+        resource_policy=ResourcePolicyProjector.from_runner_config(
             runner_config,
             allowed_platform_tool_names=[
                 name
@@ -115,6 +113,9 @@ async def run_agent(ap, runtime, message, *, config, text, deliver, use_history,
                 # The flow decides what to send when the answer is only collected.
                 if live or name not in STEP_ONLY_TOOLS
             ],
+            allowed_host_tool_names=config.get('allowed_tools'),
+            override_runner_tools='allowed_tools' in config,
+            allowed_workspace_operations=config.get('allowed_workspace_operations'),
         ),
         state_policy=StatePolicy(state_scopes=['conversation', 'actor', 'subject', 'runner']),
         delivery_policy=DeliveryPolicy(enable_streaming=live, enable_reply=live, enable_interactions=live),

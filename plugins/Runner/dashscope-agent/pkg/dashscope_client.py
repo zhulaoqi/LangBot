@@ -9,11 +9,8 @@ import logging
 import re
 import typing
 from contextlib import aclosing
-from pathlib import Path
 
-from langbot_plugin.api.agent_tools.vendor_process import vendor_stream
-
-VENDOR_WORKER = Path(__file__).resolve().with_name("vendor_worker.py")
+from pkg.vendor_process import vendor_stream
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +105,7 @@ class DashScopeClient:
 
     async def _call(self, kwargs):
         try:
-            async with aclosing(vendor_stream({"kwargs": kwargs}, timeout=self.timeout, worker=VENDOR_WORKER)) as stream:
+            async with aclosing(vendor_stream({"kwargs": kwargs}, timeout=self.timeout)) as stream:
                 async for chunk in stream:
                     yield chunk
         except TimeoutError:

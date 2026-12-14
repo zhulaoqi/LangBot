@@ -63,7 +63,7 @@ export interface OperationLogRecord {
   route: string | null;
   level: OperationLevel;
   level_name: string;
-  outcome: 'ok' | 'denied' | 'error' | 'unknown';
+  outcome: 'ok' | 'denied' | 'error';
   status_code: number | null;
   summary: string | null;
   changes: OperationChangeField[];

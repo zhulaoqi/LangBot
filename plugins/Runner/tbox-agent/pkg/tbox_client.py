@@ -10,9 +10,7 @@ import logging
 from contextlib import aclosing
 from pathlib import Path
 
-from langbot_plugin.api.agent_tools.vendor_process import vendor_stream
-
-VENDOR_WORKER = Path(__file__).resolve().with_name("vendor_worker.py")
+from pkg.vendor_process import vendor_stream
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +54,7 @@ class AsyncTboxClient:
             suffix=suffix or ".bin",
         )
         try:
-            async with aclosing(vendor_stream(payload, timeout=self.timeout, worker=VENDOR_WORKER)) as stream:
+            async with aclosing(vendor_stream(payload, timeout=self.timeout)) as stream:
                 result = await anext(stream)
                 file_id = result.get("data", "")
                 if not isinstance(file_id, str) or not file_id:
@@ -77,7 +75,7 @@ class AsyncTboxClient:
             lanes=lanes,
         )
         try:
-            async with aclosing(vendor_stream(request, timeout=self.timeout, worker=VENDOR_WORKER)) as rows:
+            async with aclosing(vendor_stream(request, timeout=self.timeout)) as rows:
                 return await anext(rows)
         except (RuntimeError, ValueError, TimeoutError, StopAsyncIteration):
             raise TboxAPIError("Could not read the current Tbox image answer", code="tbox.output_unavailable") from None
@@ -91,7 +89,7 @@ class AsyncTboxClient:
             ),
         )
         try:
-            async with aclosing(vendor_stream(payload, timeout=self.timeout, worker=VENDOR_WORKER)) as chunks:
+            async with aclosing(vendor_stream(payload, timeout=self.timeout)) as chunks:
                 async for chunk in chunks:
                     yield chunk
         except TimeoutError:

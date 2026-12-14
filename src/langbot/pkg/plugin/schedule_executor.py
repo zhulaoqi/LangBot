@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import inspect
+import importlib
 from typing import Any
 
 from langbot_plugin.entities.io.errors import ActionCallError, ActionCallTimeoutError, ConnectionClosedError
 
-from ..schedule.spi import ErrorBucket, ScheduledExecutionContext, ScheduledExecutionResult
 from .errors import PluginRuntimeNotConnectedError
+
+
+def _schedule_types():
+    spi = importlib.import_module('langbot.pkg.schedule.spi')
+    return spi.ErrorBucket, spi.ScheduledExecutionResult
 
 
 class PluginScheduledExecutor:
@@ -52,7 +57,8 @@ class PluginScheduledExecutor:
             if inspect.isawaitable(result):
                 await result
 
-    async def execute(self, context: ScheduledExecutionContext) -> ScheduledExecutionResult:
+    async def execute(self, context: Any):
+        ErrorBucket, ScheduledExecutionResult = _schedule_types()
         try:
             raw_spec = dict(context.action_spec or {})
             if raw_spec.get('type') != 'plugin_handler':

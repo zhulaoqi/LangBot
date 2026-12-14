@@ -46,7 +46,6 @@ from langbot_plugin.runtime.io.handler import (
 )
 from langbot_plugin.runtime.bounded_executor import (
     configure_bounded_default_executor_from_env,
-    run_blocking_with_backpressure,
 )
 from langbot_plugin.utils.log import configure_process_logging, install_loop_logging
 
@@ -410,9 +409,6 @@ class BoxServerHandler(Handler):
             LangBotToBoxAction.INIT.value,
             LangBotToBoxAction.UPSERT_SANDBOX_ADMISSION_GRANT.value,
             LangBotToBoxAction.REVOKE_SANDBOX_ADMISSION_GRANT.value,
-            LangBotToBoxAction.PEEK_USAGE_RECORDS.value,
-            LangBotToBoxAction.ACK_USAGE_RECORDS.value,
-            LangBotToBoxAction.FINALIZE_USAGE.value,
             LangBotToBoxAction.SHUTDOWN.value,
         }
     )
@@ -1024,36 +1020,6 @@ class BoxServerHandler(Handler):
             result = await self._runtime.revoke_sandbox_admission_grant(revocation)
             return ActionResponse.success(result)
 
-        @self.action(LangBotToBoxAction.FINALIZE_USAGE)
-        async def finalize_usage(data: dict[str, Any]) -> ActionResponse:
-            self._require_host_control()
-            await self._runtime.finalize_usage()
-            return ActionResponse.success({})
-
-        @self.action(LangBotToBoxAction.PEEK_USAGE_RECORDS)
-        async def peek_usage_records(data: dict[str, Any]) -> ActionResponse:
-            self._require_host_control()
-            limit = int(data.get("limit", 200))
-            records = await run_blocking_with_backpressure(
-                self._runtime.peek_usage_records,
-                limit=limit,
-                offset=int(data.get("offset", 0)),
-            )
-            return ActionResponse.success({"records": records})
-
-        @self.action(LangBotToBoxAction.ACK_USAGE_RECORDS)
-        async def ack_usage_records(data: dict[str, Any]) -> ActionResponse:
-            self._require_host_control()
-            raw_ids = data.get("event_ids") or []
-            if not isinstance(raw_ids, list):
-                return ActionResponse.error(
-                    "BoxValidationError: event_ids must be a list"
-                )
-            acked = await run_blocking_with_backpressure(
-                self._runtime.ack_usage_records, [str(item) for item in raw_ids]
-            )
-            return ActionResponse.success({"acked": acked})
-
         @self.action(LangBotToBoxAction.INIT)
         async def init(data: dict[str, Any]) -> ActionResponse:
             self._require_host_control()
@@ -1085,7 +1051,6 @@ class BoxServerHandler(Handler):
                 else BOX_FILE_CHUNK_LENGTH
             )
             self._runtime.init(config)
-            storage_feature = getattr(self._runtime, "workspace_storage_feature", None)
             self._configure_box_file_chunks(
                 large_chunks,
                 max_chunk_bytes=negotiated_max,
@@ -1098,8 +1063,9 @@ class BoxServerHandler(Handler):
                     "directory_archive": True,
                     "artifact_cache_preflight": True,
                     **(
-                        {storage_feature: True}
-                        if isinstance(storage_feature, str)
+                        {"juicefs_workspace": True}
+                        if getattr(self._runtime, "workspace_storage", None)
+                        == "juicefs"
                         else {}
                     ),
                     **(

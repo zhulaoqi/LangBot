@@ -434,25 +434,19 @@ class BotService:
                     },
                 ]
             if blocked:
-                denied = blocked == 'command_permission_denied'
-                failure = blocked if denied else 'message_policy'
-                reason = (
-                    t('Permission denied')
-                    if denied
-                    else message_policy_schema.drop_reason(bot_uuid, selected_binding, blocked)
-                )
+                reason = message_policy_schema.drop_reason(bot_uuid, selected_binding, blocked)
                 return self._diagnostic_result(
                     matched=False,
                     binding=selected_binding,
                     target_name=command_name,
-                    failure_code=failure,
+                    failure_code='message_policy',
                     reason=reason,
                     diagnostic_steps=[
                         *diagnostic_steps,
                         {
-                            'step': 'command_permission' if denied else 'message_policy',
+                            'step': 'message_policy',
                             'matched': False,
-                            'failure_code': failure,
+                            'failure_code': 'message_policy',
                             'reason': reason,
                         },
                     ],
@@ -994,7 +988,6 @@ class BotService:
                 )
                 query._listener_plugins = message_policy_schema.enabled_plugins(policy)
                 object.__setattr__(sample, '_entry_query', query)
-                object.__setattr__(sample, '_selected_route', binding)
                 await self.ap.plugin_connector.require_workspace_context(context)
                 # Same order as runtime: system and plugin commands, then workflow commands.
                 match = await live_bot._match_plugin_command(sample)
@@ -1004,9 +997,6 @@ class BotService:
                         'target_uuid': f'{match[0]}/{match[1]}',
                         'target_name': f'/{match[1]}',
                     }
-                    _, allowed = await live_bot._command_access(sample, match[0], match[1])
-                    if not allowed:
-                        return 'command_permission_denied', command, False
                     text = match[2]
                 else:
                     workflow_match = await live_bot._match_workflow_command(sample)

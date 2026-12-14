@@ -14,8 +14,7 @@ The message policy covers:
 | --- | --- |
 | Trigger | Group response rules (@mention, prefix, regex, random; a matched prefix is removed from the message, so do not use a command name or a keyword a workflow checks as the prefix), access control (blacklist / whitelist), ignore rules, message aggregation, combine quoted messages |
 | Safety | Content filter, rate limit |
-| General output | Long text, forced delay (finite, nonnegative seconds), @sender, quote the original message, exception handling and notice texts |
-Access-control entries can have optional notes. Notes are only labels and do not change matching; removing an entry in the WebUI also removes its note.
+| General output | Long text, forced delay, @sender, quote the original message, exception handling and notice texts |
 Notes:
 - The policy applies only to incoming messages (`message.received`); other platform events are not affected.
 - Plugin commands match before route rules but use the policy of the route the message would otherwise match. When no route matches, the bot default policy applies.
@@ -36,7 +35,6 @@ Use `lbctl bot get <bot>` to find a route ID. With `lbctl bot routes bind <bot> 
 | Slack | ✅ |  | Tutorial |
 | Mattermost | ✅ | Supports the open-source, Free, Professional, and Enterprise editions | Tutorial |
 | LINE | ✅ |  | Tutorial |
-| WhatsApp | ✅ | Official WhatsApp Business Cloud API; webhook only; community maintained | Tutorial |
 | KOOK | ✅ |  | Tutorial |
 | Lark | ✅ |  | Tutorial |
 | DingTalk | ✅ |  | Tutorial |

@@ -968,8 +968,7 @@ class TestInvokeLLM:
             assert usage['completion_tokens'] == 20
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize('finish_reason', ['tool_calls', 'length'])
-    async def test_invoke_llm_with_tools(self, finish_reason):
+    async def test_invoke_llm_with_tools(self):
         """Test LLM invocation with function calling"""
         mock_ap = Mock()
         mock_ap.tool_mgr = Mock()
@@ -982,7 +981,7 @@ class TestInvokeLLM:
         model = MockRuntimeModel('gpt-4o', 'test-api-key')
 
         mock_response = Mock()
-        mock_response.choices = [Mock(finish_reason=finish_reason)]
+        mock_response.choices = [Mock()]
         mock_response.choices[0].message = Mock()
         mock_response.choices[0].message.model_dump = Mock(
             return_value={
@@ -1016,10 +1015,6 @@ class TestInvokeLLM:
             )
 
             assert result_msg.tool_calls is not None
-            if finish_reason == 'length':
-                assert result_msg.provider_specific_fields['finish_reason'] == 'length'
-                replay = requester._convert_messages([result_msg])[0]
-                assert 'finish_reason' not in replay.get('provider_specific_fields', {})
             called_kwargs = litellmchat.acompletion.await_args.kwargs
             assert called_kwargs['tools'] == [{'type': 'function', 'function': {'name': 'get_weather'}}]
             assert called_kwargs['tool_choice'] == 'auto'

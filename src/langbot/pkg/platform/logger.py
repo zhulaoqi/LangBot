@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import asyncio
-import collections
 import typing
 import mimetypes
 import time
@@ -10,6 +8,7 @@ import pydantic
 import traceback
 import uuid
 
+from ..core import app
 from ..api.http.context import ExecutionContext
 import langbot_plugin.api.entities.builtin.platform.message as platform_message
 import langbot_plugin.api.definition.abstract.platform.event_logger as abstract_platform_event_logger
@@ -63,7 +62,6 @@ class EventLog(pydantic.BaseModel):
 
 MAX_LOG_COUNT = 200
 DELETE_COUNT_PER_TIME = 50
-MAX_PENDING_IMAGE_DELETES = 500
 MAX_LOG_TEXT_CHARS = 20000
 
 
@@ -93,32 +91,38 @@ class EventLogger(abstract_platform_event_logger.AbstractEventLogger):
         self.owner = owner
         self.logs = []
         self.seq_id_inc = 0
-        self._lock = asyncio.Lock()
-        self._pending_image_deletes: collections.deque[str] = collections.deque(maxlen=MAX_PENDING_IMAGE_DELETES)
 
     async def get_logs(self, from_seq_id: int, max_count: int) -> typing.Tuple[list[EventLog], int]:
-        """Return up to ``max_count`` historical logs ending at ``from_seq_id``."""
-        logs = list(self.logs)
-        if len(logs) == 0:
+        """
+        获取日志，从 from_seq_id 开始获取 max_count 条历史日志
+
+        Args:
+            from_seq_id: 起始序号，-1 表示末尾
+            max_count: 最大数量
+
+        Returns:
+            Tuple[list[EventLog], int]: 日志列表，日志总数
+        """
+        if len(self.logs) == 0:
             return [], 0
 
         if from_seq_id <= -1:
-            from_seq_id = logs[-1].seq_id
+            from_seq_id = self.logs[-1].seq_id
 
-        min_seq_id_in_logs = logs[0].seq_id
-        max_seq_id_in_logs = logs[-1].seq_id
+        min_seq_id_in_logs = self.logs[0].seq_id
+        max_seq_id_in_logs = self.logs[-1].seq_id
 
-        if from_seq_id < min_seq_id_in_logs:  # Requested range was already evicted
-            return [], len(logs)
+        if from_seq_id < min_seq_id_in_logs:  # 需要的整个范围都已经被删除
+            return [], len(self.logs)
 
         if (
             from_seq_id > max_seq_id_in_logs and from_seq_id - max_count > max_seq_id_in_logs
-        ):  # Requested range has not been generated yet
-            return [], len(logs)
+        ):  # 需要的整个范围都还没生成
+            return [], len(self.logs)
 
         end_index = 1
 
-        for i, log in enumerate(logs):
+        for i, log in enumerate(self.logs):
             if log.seq_id >= from_seq_id:
                 end_index = i + 1
                 break
@@ -126,61 +130,20 @@ class EventLogger(abstract_platform_event_logger.AbstractEventLogger):
         start_index = max(0, end_index - max_count)
 
         if max_count > 0:
-            return logs[start_index:end_index], len(logs)
+            return self.logs[start_index:end_index], len(self.logs)
         else:
-            return [], len(logs)
-
-    @staticmethod
-    async def _read_image_bytes(img: platform_message.Image) -> tuple[bytes, str]:
-        """Read image bytes without sending local ``file://`` URLs to httpx."""
-        url = str(img.url) if img.url else ''
-        if url.startswith(('http://', 'https://')):
-            return await img.get_bytes()
-        if img.base64:
-            return await platform_message.Image(base64=img.base64).get_bytes()
-        local_path = str(img.path) if img.path else (url[7:] if url.startswith('file://') else '')
-        if local_path:
-            data, default_mime = await platform_message.Image(path=local_path).get_bytes()
-            guessed_mime = mimetypes.guess_type(local_path)[0]
-            return data, guessed_mime or default_mime
-        return await img.get_bytes()
-
-    def _pop_evicted_image_keys_locked(self) -> list[str]:
-        image_keys: list[str] = []
-        while self._pending_image_deletes and len(image_keys) < DELETE_COUNT_PER_TIME:
-            image_keys.append(self._pending_image_deletes.popleft())
-        if len(self.logs) > MAX_LOG_COUNT:
-            evicted = self.logs[:DELETE_COUNT_PER_TIME]
-            self.logs = self.logs[DELETE_COUNT_PER_TIME:]
-            for entry in evicted:
-                image_keys.extend(entry.images or [])
-        return image_keys
-
-    async def _delete_image_keys(self, image_keys: list[str]) -> None:
-        failed_keys: list[str] = []
-        first_error: Exception | None = None
-        for image_key in image_keys:
-            try:
-                await self.ap.storage_mgr.delete_scoped_object_key(
-                    self.execution_context,
-                    image_key,
-                    expected_owner_type='bot_log',
-                )
-            except Exception as exc:
-                failed_keys.append(image_key)
-                if first_error is None:
-                    first_error = exc
-        if failed_keys:
-            async with self._lock:
-                self._pending_image_deletes.extend(failed_keys)
-        if first_error is not None:
-            raise first_error
+            return [], len(self.logs)
 
     async def _truncate_logs(self):
-        async with self._lock:
-            image_keys = self._pop_evicted_image_keys_locked()
-        if image_keys:
-            await self._delete_image_keys(image_keys)
+        if len(self.logs) > MAX_LOG_COUNT:
+            for i in range(DELETE_COUNT_PER_TIME):
+                for image_key in self.logs[i].images or []:
+                    await self.ap.storage_mgr.delete_scoped_object_key(
+                        self.execution_context,
+                        image_key,
+                        expected_owner_type='bot_log',
+                    )
+            self.logs = self.logs[DELETE_COUNT_PER_TIME:]
 
     async def _add_log(
         self,
@@ -208,7 +171,7 @@ class EventLogger(abstract_platform_event_logger.AbstractEventLogger):
                 message_session_id = str(message_session_id)
 
             for img in images:
-                img_bytes, mime_type = await self._read_image_bytes(img)
+                img_bytes, mime_type = await img.get_bytes()
                 extension = mimetypes.guess_extension(mime_type)
                 if extension is None:
                     extension = '.jpg'
@@ -222,23 +185,20 @@ class EventLogger(abstract_platform_event_logger.AbstractEventLogger):
                 )
                 image_keys.append(image_key)
 
-            async with self._lock:
-                self.logs.append(
-                    EventLog(
-                        seq_id=self.seq_id_inc,
-                        timestamp=int(time.time()),
-                        level=level,
-                        text=text,
-                        images=image_keys,
-                        message_session_id=message_session_id,
-                        metadata=metadata,
-                    )
+            self.logs.append(
+                EventLog(
+                    seq_id=self.seq_id_inc,
+                    timestamp=int(time.time()),
+                    level=level,
+                    text=text,
+                    images=image_keys,
+                    message_session_id=message_session_id,
+                    metadata=metadata,
                 )
-                self.seq_id_inc += 1
-                evicted_image_keys = self._pop_evicted_image_keys_locked()
+            )
+            self.seq_id_inc += 1
 
-            if evicted_image_keys:
-                await self._delete_image_keys(evicted_image_keys)
+            await self._truncate_logs()
 
         except Exception as e:
             if not no_throw:

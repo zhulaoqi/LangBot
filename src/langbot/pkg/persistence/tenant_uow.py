@@ -1042,10 +1042,7 @@ class TenantScopedAsyncSession(sqlalchemy_asyncio.AsyncSession):
         self._require_owner_task()
         self._enter_internal_access()
         try:
-            # Give the OSS begin listener the scope of this checkout, never the pooled connection.
-            options = {'langbot_explicit_workspace': setting_value} if setting_name == TENANT_SETTING else None
-            connection = await super().connection(execution_options=options)
-            await connection.execute(
+            await super().execute(
                 sqlalchemy.text('SELECT set_config(:setting_name, :setting_value, true)'),
                 {'setting_name': setting_name, 'setting_value': setting_value},
             )

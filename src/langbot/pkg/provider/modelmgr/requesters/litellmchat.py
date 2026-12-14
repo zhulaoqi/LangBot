@@ -1884,14 +1884,8 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
                 thinking_blocks = message_data.get('thinking_blocks')
                 if self._reasoning_family(model.model_entity.name, model) == 'minimax':
                     message_data['provider_specific_fields'] = minimax.capture_content(message_data)
-                # Match the stream path so runners can reject a truncated tool batch.
-                truncated_tools = (
-                    message_data.get('tool_calls') and getattr(response.choices[0], 'finish_reason', None) == 'length'
-                )
-                if reasoning_content or thinking_blocks or truncated_tools:
+                if reasoning_content or thinking_blocks:
                     provider_fields = dict(message_data.get('provider_specific_fields') or {})
-                    if truncated_tools:
-                        provider_fields['finish_reason'] = 'length'
                     if reasoning_content:
                         provider_fields['reasoning_content'] = reasoning_content
                     if thinking_blocks:

@@ -9,15 +9,6 @@ on:
         default: '300'
         required: true
   workflow_call:
-    inputs:
-      frontend_covers_schedules:
-        description: The caller runs and verifies schedules.spec.ts in the full Playwright suite
-        type: boolean
-        default: false
-      soak_seconds:
-        description: Sustained scheduler soak duration in seconds (at least 30)
-        type: string
-        default: '120'
 
 permissions:
   contents: read
@@ -66,7 +57,6 @@ jobs:
           include-hidden-files: true
 
   scheduled-tasks-webui-e2e:
-    if: ${{ !inputs.frontend_covers_schedules }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

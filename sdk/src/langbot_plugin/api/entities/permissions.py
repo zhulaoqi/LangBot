@@ -7,7 +7,6 @@ from pydantic import BaseModel, ConfigDict, Field
 Capability = Literal[
     "langbot.info",
     "bot.read",
-    "agent.context",
     "bot.message.send",
     "bot.platform_api",
     "models.read",

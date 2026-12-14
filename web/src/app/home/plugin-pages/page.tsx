@@ -1,14 +1,6 @@
-import {
-  pluginPageView,
-  updatePluginPageView,
-  pluginResourcePath,
-  rememberPluginPage,
-  pluginPageReturn,
-} from './page-view';
 import EntityLoadState from '@/components/EntityLoadState';
 import LoadErrorState from '@/components/LoadErrorState';
-import { useCurrentWorkspace } from '@/app/infra/http';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { httpClient } from '@/app/infra/http/HttpClient';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
@@ -96,7 +88,6 @@ export default function PluginPagesPage() {
 
   return (
     <PluginPageIframe
-      key={id}
       author={author}
       pluginName={pluginName}
       pagePath={assetPath}
@@ -116,18 +107,6 @@ function PluginPageIframe({
   pagePath: string;
   pageId: string;
 }) {
-  const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const workspaceId = useCurrentWorkspace()?.workspace.uuid;
-  const returnKey = JSON.stringify([
-    workspaceId,
-    author,
-    pluginName,
-    pageId,
-    location.key,
-  ]);
-  const pageView = pluginPageView(params.get('view')) ?? '';
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [loadedAssetUrl, setLoadedAssetUrl] = useState('');
   const { resolvedTheme } = useTheme();
@@ -149,14 +128,11 @@ function PluginPageIframe({
           type: 'langbot:context',
           theme: resolvedTheme,
           language: i18n.language,
-          pageView,
-          pageReturnState: pluginPageReturn(returnKey),
-          resourceNavigation: true,
         },
         '*',
       );
     }
-  }, [resolvedTheme, i18n.language, pageView, returnKey]);
+  }, [resolvedTheme, i18n.language]);
 
   // Re-send context when theme or language changes
   useEffect(() => {
@@ -175,28 +151,6 @@ function PluginPageIframe({
 
       const data = event.data;
       if (!data || typeof data !== 'object') return;
-
-      if (data.type === 'langbot:open-resource') {
-        // Same-tab navigation requires an interaction in the visible source Page.
-        if (
-          !workspaceId ||
-          loading ||
-          document.activeElement !== iframeRef.current ||
-          !navigator.userActivation?.isActive
-        )
-          return;
-        const path = pluginResourcePath(data.kind, data.id);
-        if (!path) return;
-        rememberPluginPage(returnKey, data.returnState);
-        navigate(path);
-        return;
-      }
-
-      if (data.type === 'langbot:page-view') {
-        const next = updatePluginPageView(params, data.view);
-        if (next) setParams(next);
-        return;
-      }
 
       // Validate requestId format to prevent injection
       if (data.type === 'langbot:api') {
@@ -244,17 +198,7 @@ function PluginPageIframe({
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [
-    author,
-    pluginName,
-    pageId,
-    params,
-    setParams,
-    workspaceId,
-    loading,
-    navigate,
-    returnKey,
-  ]);
+  }, [author, pluginName, pageId]);
 
   return (
     <div className="flex flex-col h-full w-full">

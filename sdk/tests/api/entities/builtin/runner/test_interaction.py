@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pydantic
 import pytest
 import yaml
@@ -106,7 +108,17 @@ def test_manifest_declares_interaction_capability_and_permission() -> None:
         RunnerPermissions(interactions=["submit"])
 
 
-def test_runner_template_leaves_interactions_disabled_by_default() -> None:
+def test_runner_templates_include_interaction_contract() -> None:
+    root = Path(__file__).resolve().parents[5]
+    template_dir = (
+        root
+        / "src"
+        / "langbot_plugin"
+        / "assets"
+        / "templates"
+        / "components"
+        / "runner"
+    )
     manifest_source = renderer.render_template(
         "components/runner/{runner_name}.yaml.example",
         runner_name="default",
@@ -114,6 +126,12 @@ def test_runner_template_leaves_interactions_disabled_by_default() -> None:
         runner_description="Default runner description",
         runner_attr="DefaultRunner",
     )
-    spec = yaml.safe_load(manifest_source)["spec"]
-    assert RunnerCapabilities.model_validate(spec["capabilities"]).interactions is False
-    assert RunnerPermissions.model_validate(spec["permissions"]).interactions == []
+    manifest = yaml.safe_load(manifest_source)
+    runner_source = (template_dir / "{runner_name}.py.example").read_text(
+        encoding="utf-8"
+    )
+
+    assert manifest["spec"]["capabilities"]["interactions"] is False
+    assert manifest["spec"]["permissions"]["interactions"] == []
+    assert "ctx.request_interaction" in runner_source
+    assert "RunnerResult.interaction_requested" not in runner_source

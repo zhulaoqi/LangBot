@@ -3,11 +3,6 @@ name: Workflow E2E
 on:
   workflow_dispatch:
   workflow_call:
-    inputs:
-      stack_only:
-        description: The caller already runs the unit, migration and WebUI suites
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -18,7 +13,6 @@ concurrency:
 
 jobs:
   workflow-contracts:
-    if: ${{ !inputs.stack_only }}
     name: Workflow Contracts (Unit + Migration + PG)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -101,7 +95,6 @@ jobs:
           if-no-files-found: warn
 
   workflow-webui-e2e:
-    if: ${{ !inputs.stack_only }}
     name: Workflow WebUI E2E (Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 20

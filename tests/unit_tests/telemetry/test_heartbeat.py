@@ -13,14 +13,11 @@ from unittest.mock import AsyncMock, Mock
 from importlib import import_module
 
 from langbot.pkg.alerts.service import AlertService
-from langbot.pkg.core.app import Application
-from langbot.pkg.persistence import heartbeat as stored
 from langbot.pkg.telemetry import usage
 
 
 @pytest.fixture(autouse=True)
-def reset_usage(monkeypatch):
-    monkeypatch.setattr(stored, '_agent_count_cache', {})
+def reset_usage():
     usage._workspaces.clear()
     yield
     usage._workspaces.clear()
@@ -36,16 +33,8 @@ def test_workspace_created_timestamp_treats_naive_database_values_as_utc():
     assert heartbeat._workspace_created_timestamp(created_at) == 1785801600
 
 
-async def single_payload(ap):
-    (payload,) = await get_heartbeat_module().build_heartbeat_payloads(ap.heartbeat_source())
-    return payload
-
-
 def make_app():
-    ap = Application()
-    ap.workspace_service = SimpleNamespace(
-        list_active_execution_bindings=AsyncMock(return_value=[SimpleNamespace(workspace_uuid='workspace-a')])
-    )
+    ap = Mock()
     ap.instance_config = Mock()
     ap.instance_config.data = {
         'database': {'use': 'postgresql'},
@@ -97,7 +86,7 @@ async def test_alert_state_each_heartbeat(instance_enabled, workspace_enabled, c
     settings.update(enabled=workspace_enabled, email_channel=channel)
     ap.alert_service._settings_cache['workspace-a'] = (settings, time.monotonic())
     for _ in range(2):
-        payload = await single_payload(ap)
+        payload = await get_heartbeat_module().build_heartbeat_payload(ap, workspace_uuid='workspace-a')
         batch = payload['features']['usage']
         assert batch['c'] == [
             [
@@ -115,7 +104,7 @@ async def test_alert_state_default_off_workspace():
     ap.persistence_mgr.tenant_uow = None
     ap.persistence_mgr.execute_async.return_value.first.return_value = None
     ap.alert_service = AlertService(ap)
-    payload = await single_payload(ap)
+    payload = await get_heartbeat_module().build_heartbeat_payload(ap, workspace_uuid='workspace-a')
     assert payload['features']['usage']['c'] == [['alert.state', {'enabled': 'no', 'channel': 'auto'}, 1]]
 
 
@@ -125,7 +114,7 @@ async def test_alert_state_cannot_break_heartbeat(monkeypatch, mode):
     ap = make_app()
     ap.alert_service = None
     if mode != 'missing':
-        ap.alert_service = SimpleNamespace(record_heartbeat_state=AsyncMock(side_effect=RuntimeError('unavailable')))
+        ap.alert_service = SimpleNamespace(_settings=AsyncMock(side_effect=RuntimeError('unavailable')))
     if mode == 'disabled':
         ap.instance_config.data['space'] = {'disable_telemetry': True}
     if mode == 'timeout':
@@ -133,7 +122,7 @@ async def test_alert_state_cannot_break_heartbeat(monkeypatch, mode):
         async def stalled_settings(workspace_uuid):
             await asyncio.Event().wait()
 
-        ap.alert_service.record_heartbeat_state = AsyncMock(side_effect=stalled_settings)
+        ap.alert_service._settings = AsyncMock(side_effect=stalled_settings)
         real_wait_for = asyncio.wait_for
 
         async def short_timeout(awaitable, timeout):
@@ -141,12 +130,10 @@ async def test_alert_state_cannot_break_heartbeat(monkeypatch, mode):
             return await real_wait_for(awaitable, timeout=0.01)
 
         monkeypatch.setattr(get_heartbeat_module().asyncio, 'wait_for', short_timeout)
-    payload = await single_payload(ap)
+    payload = await get_heartbeat_module().build_heartbeat_payload(ap, workspace_uuid='workspace-a')
     assert 'usage' not in payload['features']
     if mode == 'disabled':
-        ap.alert_service.record_heartbeat_state.assert_not_awaited()
-    elif mode in ('failure', 'timeout'):
-        ap.alert_service.record_heartbeat_state.assert_awaited_once_with('workspace-a')
+        ap.alert_service._settings.assert_not_awaited()
 
 
 class TestBuildHeartbeatPayload:
@@ -155,9 +142,8 @@ class TestBuildHeartbeatPayload:
         heartbeat = get_heartbeat_module()
         monkeypatch.setattr(heartbeat.constants, 'instance_id', 'instance-test')
         ap = make_app()
-        payload = await single_payload(ap)
+        payload = await heartbeat.build_heartbeat_payload(ap, workspace_uuid='workspace-a')
 
-        assert ap._telemetry_default_workspace == 'workspace-a'
         assert payload['event_type'] == 'instance_heartbeat'
         assert payload['query_id'] == ''
         assert payload['workspace_uuid'] == 'workspace-a'
@@ -184,21 +170,20 @@ class TestBuildHeartbeatPayload:
 
     @pytest.mark.asyncio
     async def test_payload_is_json_serializable(self):
-        payload = await single_payload(make_app())
+        heartbeat = get_heartbeat_module()
+        payload = await heartbeat.build_heartbeat_payload(make_app(), workspace_uuid='workspace-a')
         json.dumps(payload)
 
     @pytest.mark.asyncio
     async def test_count_failure_yields_minus_one(self):
+        heartbeat = get_heartbeat_module()
         ap = make_app()
         ap.persistence_mgr.execute_async = AsyncMock(side_effect=RuntimeError('db down'))
-        payload = await single_payload(ap)
+        payload = await heartbeat.build_heartbeat_payload(ap, workspace_uuid='workspace-a')
         assert payload['features']['pipeline_count'] == -1
 
     @pytest.mark.asyncio
     async def test_cloud_counts_loaded_registries_without_tenant_sql(self, monkeypatch):
-        from langbot.pkg.plugin.connector import PluginRuntimeConnector
-        from langbot.pkg.skill.manager import SkillManager
-
         heartbeat = get_heartbeat_module()
         monkeypatch.setattr(heartbeat.constants, 'instance_id', 'instance-test')
         ap = make_app()
@@ -206,41 +191,36 @@ class TestBuildHeartbeatPayload:
         ap.persistence_mgr.execute_async = AsyncMock(
             side_effect=AssertionError('Cloud heartbeat must not issue per-tenant COUNTs')
         )
-        workspace_a = SimpleNamespace(workspace_uuid='workspace-a')
-        workspace_b = SimpleNamespace(workspace_uuid='workspace-b')
-        ap.pipeline_mgr = SimpleNamespace(pipelines=[workspace_a, workspace_a])
+        ap.pipeline_mgr = SimpleNamespace(
+            _pipelines_by_key={
+                ('instance-a', 'workspace-a', 'pipeline-a'): object(),
+                ('instance-a', 'workspace-a', 'pipeline-b'): object(),
+            },
+        )
         adapter_a = type('WorkspaceAAdapter', (), {})()
         adapter_b = type('WorkspaceBAdapter', (), {})()
-        ap.platform_mgr.bots = [
-            SimpleNamespace(workspace_uuid='workspace-a', enable=True, adapter=adapter_a),
-            SimpleNamespace(workspace_uuid='workspace-a', enable=False, adapter=adapter_b),
-            SimpleNamespace(workspace_uuid='workspace-b', enable=True, adapter=adapter_b),
-        ]
+        ap.platform_mgr._bots_by_key = {
+            ('instance-a', 'workspace-a', 'bot-a'): SimpleNamespace(enable=True, adapter=adapter_a),
+        }
         ap.tool_mgr = SimpleNamespace(
             mcp_tool_loader=SimpleNamespace(
-                sessions={
-                    'a': SimpleNamespace(execution_context=workspace_a, server_name='shared', enable=True),
-                    'b': SimpleNamespace(execution_context=workspace_a, server_name='other', enable=False),
-                    'c': SimpleNamespace(execution_context=workspace_b, server_name='shared', enable=True),
+                _sessions={
+                    ('instance-a', 'workspace-a', 1, 'mcp-a'): object(),
+                    ('instance-a', 'workspace-a', 1, 'mcp-b'): object(),
+                    ('instance-a', 'workspace-a', 1, 'mcp-c'): object(),
                 },
             ),
         )
-        kb_a = SimpleNamespace(execution_context=workspace_a, get_knowledge_engine_plugin_id=lambda: 'author/a')
-        kb_b = SimpleNamespace(execution_context=workspace_b, get_knowledge_engine_plugin_id=lambda: 'author/b')
-        bases = Mock()
-        bases.values.return_value = [kb_a, kb_b]
-        ap.rag_mgr = SimpleNamespace(knowledge_bases=bases)
-        ap.plugin_connector = PluginRuntimeConnector(ap, AsyncMock())
-        ap.plugin_connector.list_plugins = AsyncMock()
+        ap.rag_mgr = SimpleNamespace(
+            knowledge_bases={('workspace-a', 'kb-a'): object()},
+        )
         ap.plugin_connector._workspace_installations = {
             'workspace-a': {'plugin-a', 'plugin-b'},
         }
-        ap.skill_mgr = SkillManager(ap)
         ap.skill_mgr._skills_by_scope = {
             ('instance-a', 'workspace-a', 1): {'skill-a': {}, 'skill-b': {}},
-            ('instance-a', 'workspace-b', 1): {'skill-a': {}},
+            ('instance-a', 'workspace-b', 1): {'skill-c': {}},
         }
-        ap.skill_mgr.total_cached_skill_count = Mock()
         ap.workspace_service.list_active_execution_bindings = AsyncMock(
             return_value=[
                 SimpleNamespace(workspace_uuid='workspace-a', placement_generation=7),
@@ -251,12 +231,11 @@ class TestBuildHeartbeatPayload:
                 ),
             ],
         )
+        ap.platform_mgr._bots_by_key[('instance-a', 'workspace-b', 'bot-b')] = SimpleNamespace(
+            enable=True, adapter=adapter_b
+        )
 
-        # Configuration aggregates are cached independently of live registries.
-        for ws in ('workspace-a', 'workspace-b'):
-            await stored.workspace_counts(ap.persistence_mgr, ws)
-        ap.persistence_mgr.execute_async.reset_mock()
-        payloads = await heartbeat.build_heartbeat_payloads(ap.heartbeat_source())
+        payloads = await heartbeat.build_heartbeat_payloads(ap)
 
         assert [payload['workspace_uuid'] for payload in payloads] == ['workspace-a', 'workspace-b']
         assert all(payload['instance_id'] for payload in payloads)
@@ -264,15 +243,11 @@ class TestBuildHeartbeatPayload:
         assert payloads[1]['workspace_create_ts'] == 1785801600
         by_workspace = {payload['workspace_uuid']: payload['features'] for payload in payloads}
         assert by_workspace['workspace-a']['pipeline_count'] == 2
-        assert by_workspace['workspace-a']['mcp_server_count'] == 2
+        assert by_workspace['workspace-a']['mcp_server_count'] == 3
         assert by_workspace['workspace-a']['knowledge_base_count'] == 1
-        assert by_workspace['workspace-a']['kb_engines'] == ['author/a']
-        assert by_workspace['workspace-b']['kb_engines'] == ['author/b']
-        assert by_workspace['workspace-a']['bot_count'] == 2
+        assert by_workspace['workspace-a']['bot_count'] == 1
         assert by_workspace['workspace-a']['plugin_count'] == 2
-        assert by_workspace['workspace-a']['extension_count'] == 4
-        assert by_workspace['workspace-b']['plugin_count'] == 0
-        assert by_workspace['workspace-b']['extension_count'] == 1
+        assert by_workspace['workspace-a']['extension_count'] == 5
         assert by_workspace['workspace-a']['skill_count'] == 2
         assert by_workspace['workspace-a']['execution_generation'] == 7
         assert by_workspace['workspace-a']['adapters'] == ['WorkspaceAAdapter']
@@ -282,8 +257,6 @@ class TestBuildHeartbeatPayload:
         assert by_workspace['workspace-b']['execution_generation'] == 9
         assert by_workspace['workspace-b']['adapters'] == ['WorkspaceBAdapter']
         assert 'workspace_resources' not in by_workspace['workspace-a']
-        bases.values.assert_called_once_with()
-        ap.skill_mgr.total_cached_skill_count.assert_not_called()
         ap.plugin_connector.list_plugins.assert_not_awaited()
         ap.persistence_mgr.execute_async.assert_not_awaited()
         ap.workspace_service.list_active_execution_bindings.assert_awaited_once()
@@ -302,27 +275,20 @@ class TestBuildHeartbeatPayload:
                 return super().__iter__()
 
         ap = make_app()
-        ap.persistence_mgr.mode = SimpleNamespace(value='cloud_runtime')
-        ap.platform_mgr.bots = CountingBots([SimpleNamespace(workspace_uuid='ws-1', enable=True, adapter=object())])
-        ap.pipeline_mgr = SimpleNamespace(pipelines=[])
-        ap.tool_mgr = SimpleNamespace(mcp_tool_loader=SimpleNamespace(sessions={}))
-        ap.rag_mgr = SimpleNamespace(knowledge_bases={})
-        ap.plugin_connector.installation_count.return_value = 0
-        ap.skill_mgr.iter_cached_skill_counts.return_value = []
-        ap.workspace_service.list_active_execution_bindings.return_value = [
-            SimpleNamespace(workspace_uuid=f'ws-{i}', placement_generation=1) for i in range(32)
-        ]
-        payloads = await heartbeat.build_heartbeat_payloads(ap.heartbeat_source())
-        assert iterations == 1
-        assert len(payloads) == 32
-        assert sum(p['features']['bot_count'] for p in payloads) == 1
-        assert payloads[1]['features']['bot_count'] == 1
-        ap.skill_mgr.iter_cached_skill_counts.assert_called_once_with()
+        ap.platform_mgr.bots = CountingBots([SimpleNamespace(enable=True, adapter=object())])
+        resource = {'workspace_uuid': 'workspace-a', 'bot_count': 3, 'adapters': ['A']}
+
+        payload = await heartbeat.build_heartbeat_payload(ap, workspace_uuid='workspace-a', workspace_resource=resource)
+
+        assert iterations == 0
+        assert payload['features']['bot_count'] == 3
+        assert payload['features']['adapters'] == ['A']
 
     @pytest.mark.asyncio
     async def test_no_user_content_fields(self):
         """The heartbeat must never carry message content / credentials keys."""
-        payload = await single_payload(make_app())
+        heartbeat = get_heartbeat_module()
+        payload = await heartbeat.build_heartbeat_payload(make_app(), workspace_uuid='workspace-a')
         flat = json.dumps(payload).lower()
         for forbidden in ('api_key', 'password', 'token', 'message_content'):
             assert forbidden not in flat

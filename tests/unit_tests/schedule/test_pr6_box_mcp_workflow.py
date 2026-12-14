@@ -6,7 +6,6 @@ import pytest
 
 from langbot.pkg.box.schedule_executor import BoxScriptScheduledExecutor
 from langbot.pkg.api.mcp.server import LangBotMCPServer
-from langbot.pkg.platform.schedule_delivery import ScheduleDeliveryService
 from langbot.pkg.schedule.reconciler import WorkflowScheduleReconciler
 from langbot.pkg.schedule.spi import ErrorBucket, ScheduledExecutionContext
 
@@ -36,41 +35,10 @@ class _Delivery:
 
 @pytest.mark.asyncio
 async def test_box_script_rejects_disabled_box():
-    delivery = _Delivery()
-    executor = BoxScriptScheduledExecutor(
-        SimpleNamespace(), box_service=SimpleNamespace(enabled=False), delivery_service=delivery
-    )
+    executor = BoxScriptScheduledExecutor(SimpleNamespace(), box_service=SimpleNamespace(enabled=False))
     result = await executor.execute(_context())
     assert result.error_bucket == ErrorBucket.PERMISSION_DENIED
     assert result.status_reason == 'box_disabled'
-    assert not delivery.calls
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize('enabled', [True, False])
-async def test_box_script_output_uses_injected_platform_delivery(enabled):
-    sent = []
-    app = SimpleNamespace(
-        bot_service=SimpleNamespace(
-            get_bot=lambda *args, **kwargs: {'enable': enabled},
-            send_message=lambda *args: sent.append(args),
-        ),
-        box_service=SimpleNamespace(
-            enabled=True,
-            execute_in_context=lambda context, payload: {'status': 'completed', 'exit_code': 0, 'stdout': 'ok'},
-        ),
-    )
-    executor = BoxScriptScheduledExecutor(app, delivery_service=ScheduleDeliveryService(app))
-    result = await executor.execute(
-        _context(output_policy={'mode': 'bot_target', 'bot_uuid': 'bot', 'target': {'type': 'group', 'id': 'g'}})
-    )
-    if enabled:
-        assert result.status == 'completed'
-        assert sent == [('ws', 'bot', 'group', 'g', [{'type': 'Plain', 'text': 'ok'}])]
-    else:
-        assert result.error_bucket == ErrorBucket.SKIPPED
-        assert result.status_reason == 'output_delivery_failed'
-        assert not sent
 
 
 @pytest.mark.asyncio
@@ -107,9 +75,7 @@ async def test_box_script_classifies_capacity_and_timeout():
         raise BoxCapacityExceededError('full')
 
     executor = BoxScriptScheduledExecutor(
-        SimpleNamespace(),
-        box_service=SimpleNamespace(enabled=True, available=True, execute_in_context=capacity),
-        delivery_service=_Delivery(),
+        SimpleNamespace(), box_service=SimpleNamespace(enabled=True, available=True, execute_in_context=capacity)
     )
     result = await executor.execute(_context())
     assert result.error_bucket == ErrorBucket.TEMPORARY_UNAVAILABLE

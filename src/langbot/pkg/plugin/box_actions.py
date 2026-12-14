@@ -82,26 +82,13 @@ def register(h):
             return ActionResponse.success(await service.status(context))
         if action == Action.LIST_BOXES:
             return ActionResponse.success(
-                {
-                    'items': [
-                        service.public_session(s)
-                        for s in await service.sessions(
-                            context, query, installation_uuid=action_context.installation_uuid
-                        )
-                    ]
-                }
+                {'items': [service.public_session(s) for s in await service.sessions(context)]}
             )
         if action == Action.ACQUIRE_BOX:
             request = {k: v for k, v in data.items() if k not in {'run_id', 'caller_plugin_identity'}}
-            return ActionResponse.success(
-                await service.acquire(context, request, query, installation_uuid=action_context.installation_uuid)
-            )
+            return ActionResponse.success(await service.acquire(context, request, query))
         if action == Action.BIND_BOX:
-            return ActionResponse.success(
-                await service.bind(
-                    context, query, run_id, data['box_id'], installation_uuid=action_context.installation_uuid
-                )
-            )
+            return ActionResponse.success(await service.bind(context, query, run_id, data['box_id']))
         if action == Action.IMPORT_BOX_ATTACHMENTS:
             return ActionResponse.success(await service.import_attachments(query, data.get('attachment_ids')))
         if action == Action.EXPORT_BOX_FILES:

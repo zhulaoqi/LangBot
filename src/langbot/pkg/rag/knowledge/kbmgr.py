@@ -845,11 +845,12 @@ class RuntimeKnowledgeBase(KnowledgeBaseInterface):
             'filters': filters,
         }
 
-        return await self.ap.plugin_connector.call_rag_retrieve(
+        await self._require_plugin_runtime_context(execution_context)
+        result = await self.ap.plugin_connector.call_rag_retrieve(
             plugin_id,
             retrieval_context,
-            context=execution_context,
         )
+        return result
 
     async def _delete_document(self, execution_context: ExecutionContext, document_id: str) -> bool:
         """Call plugin to delete document."""

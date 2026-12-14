@@ -232,9 +232,6 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
   const { detailEntityName } = useSidebarData();
   const location = useLocation();
   const pathname = location.pathname;
-  const pluginPage =
-    pathname === '/home/plugin-pages' ||
-    pathname.startsWith('/home/plugin-pages/');
   // A canvas takes the whole surface; its controls go to the top bar.
   const canvas =
     pathname === '/home/workflows' &&
@@ -381,7 +378,7 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
           <div
             className={cn(
               'mx-auto h-full w-full min-w-0',
-              !canvas && !pluginPage && HOME_CONTENT_MAX_WIDTH,
+              !canvas && HOME_CONTENT_MAX_WIDTH,
             )}
           >
             {/* Keep the shell (sidebar/header) visible while a lazily loaded

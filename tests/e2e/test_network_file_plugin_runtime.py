@@ -4,8 +4,6 @@ Run on Linux with LANGBOT_NETWORK_PLUGIN_E2E=1 and an in-tree SDK installed.
 LANGBOT_CORE_NETWORK_BACKEND selects host (default), docker, nsjail or e2b. The latter
 uses E2B_API_KEY/API_URL/SANDBOX_URL/TEMPLATE; nsjail uses the existing delegated
 LANGBOT_NSJAIL_CGROUP_V1_PARENT. No test client or dispatcher replacement is used.
-Set LANGBOT_NETWORK_AGENT_WORKSPACES=1 with docker to also check private Agent
-directory isolation across a full Core and Box restart.
 """
 
 from __future__ import annotations
@@ -32,15 +30,21 @@ import pytest
 import yaml
 
 from langbot.pkg.platform.sources import http_bot_signing as signing
-from tests.e2e.utils.qa_runner_plugin import write_qa_runner_plugin
-from tests.e2e.utils.runner_runtime import (
+from tests.e2e import test_runner_plugin_runtime as runtime_tests
+from tests.e2e.test_runner_plugin_runtime import (
     QA_RUNNER_ID,
-    ensure_qa_plugin,
-    init_and_auth,
-    wait_for_runner,
+    _ensure_qa_plugin,
+    _init_and_auth,
+    _wait_for_qa_runner,
+    _write_qa_runner_plugin,
 )
 from tests.e2e.utils.config_factory import create_minimal_config, create_test_directories
 from tests.e2e.utils.process_manager import LangBotProcess, find_project_root
+
+runner_client = runtime_tests.runner_client
+runner_e2e_port = runtime_tests.runner_e2e_port
+runner_runtime_ports = runtime_tests.runner_runtime_ports
+runner_runtime_process = runtime_tests.runner_runtime_process
 
 pytestmark = [
     pytest.mark.e2e,
@@ -53,15 +57,15 @@ _SECRET = 'network-plugin-e2e-only-secret'
 _PERMISSIONS = '/api/v1/plugins/e2e/agent-runner-qa/permissions'
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture(scope='session')
 def network_process_env():
     with pytest.MonkeyPatch.context() as patch:
-        for name in ('LANGBOT_BOX_CONFIG', 'LANGBOT_BOX_INSTANCE_ID', 'LANGBOT_BOX_DATA_DIR'):
+        for name in ('LANGBOT_BOX_CONFIG', 'LANGBOT_BOX_INSTANCE_ID'):
             patch.delenv(name, raising=False)
         yield patch
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture(scope='session')
 def runner_e2e_tmpdir(network_process_env):
     # A root-mapped jail cannot traverse another UID's private checkout ancestors.
     root = (
@@ -74,13 +78,6 @@ def runner_e2e_tmpdir(network_process_env):
     network_process_env.setenv('LANGBOT_PLUGIN_FILE_STORAGE_DIR', str(directory / 'rpc-transfers'))
     yield directory
     if not os.environ.get('LANGBOT_KEEP_RUNNER_E2E'):
-        # A Docker guest can leave an empty, private snapshot parent behind.
-        # Its owner is root, but the containing durable directory belongs to the test.
-        # rmdir also verifies transient snapshots did not survive run cleanup.
-        if os.environ.get('LANGBOT_NETWORK_AGENT_WORKSPACES') == '1':
-            durable = directory / 'data/box/workspaces/.langbot-durable-workspaces'
-            for snapshots in durable.glob('*/.langbot-snapshots'):
-                snapshots.rmdir()
         # Runtime seals dependency directories; all processes using this owned tree have stopped.
         for root, _dirs, _files in os.walk(directory):
             os.chmod(root, 0o700)
@@ -88,7 +85,7 @@ def runner_e2e_tmpdir(network_process_env):
 
 
 def _write_file_runner(plugin_root):
-    write_qa_runner_plugin(plugin_root)
+    _write_qa_runner_plugin(plugin_root)
     manifest_path = plugin_root / 'manifest.yaml'
     manifest = yaml.safe_load(manifest_path.read_text())
     manifest['spec']['components'] = {'Runner': {'fromDirs': [{'path': 'components/runner/'}]}}
@@ -142,17 +139,7 @@ def _write_file_runner(plugin_root):
                         )
                         await ctx.bind_box(box.id)
                         report['box_id'] = box.id
-                        if request['operation'] in ('workspace-write', 'workspace-read'):
-                            marker = '/workspace/turn-marker'
-                            command = (
-                                'printf %s ' + shlex.quote(ctx.run_id) + ' > ' + marker
-                                if request['operation'] == 'workspace-write'
-                                else 'if test -f ' + marker + '; then cat ' + marker + '; else echo absent; fi'
-                            )
-                            result = await ctx.call_tool('exec', {'command': command, 'timeout_sec': 10})
-                            assert result['ok'], result
-                            report['marker'] = result['stdout'].strip()
-                        elif request['operation'] == 'foreign-file':
+                        if request['operation'] == 'foreign-file':
                             try:
                                 await ctx.reply_files([request['file_id']])
                             except Exception as error:
@@ -217,7 +204,7 @@ def _write_file_runner(plugin_root):
     )
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture(scope='session')
 def runner_e2e_config_path(runner_e2e_tmpdir, runner_e2e_port, runner_runtime_ports, network_process_env):
     directory = runner_e2e_tmpdir
     backend = os.environ.get('LANGBOT_CORE_NETWORK_BACKEND', 'host')
@@ -236,9 +223,6 @@ def runner_e2e_config_path(runner_e2e_tmpdir, runner_e2e_port, runner_runtime_po
         limits={'max_sessions': 1, 'max_rpc_file_bytes': 3 * 1024 * 1024},
     )
     config['box']['local'].update(image='')
-    if os.environ.get('LANGBOT_NETWORK_AGENT_WORKSPACES') == '1':
-        assert backend == 'docker', 'the Agent workspace acceptance path requires Docker'
-        config['box']['agent_workspaces'] = {'enabled': True}
     if backend == 'nsjail':
         parent = os.environ.get('LANGBOT_NSJAIL_CGROUP_V1_PARENT')
         assert parent, 'nsjail requires the existing delegated cgroup parent'
@@ -294,7 +278,7 @@ def _provider_presence(info, expected, config):
         asyncio.run(check())
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture(scope='session')
 def runner_langbot_process(runner_e2e_config_path, runner_e2e_port, runner_e2e_tmpdir, runner_runtime_process):
     box_config = yaml.safe_load(runner_e2e_config_path.read_text())['box']
 
@@ -456,10 +440,10 @@ def test_registered_runner_persistent_grants_and_tcp_file_delivery(
     file_source,
 ):
     client = runner_client
-    token = init_and_auth(client)
+    token = _init_and_auth(client)
     runner_langbot_process.token = token
     headers = {'Authorization': f'Bearer {token}'}
-    ensure_qa_plugin(client, token, runner_e2e_tmpdir / 'agent-runner-qa.zip')
+    _ensure_qa_plugin(client, token, runner_e2e_tmpdir / 'agent-runner-qa.zip')
     db_path = runner_e2e_tmpdir / 'data/langbot.db'
     before = _read_installation(db_path)
     source_url, content, source_requests = file_source
@@ -565,26 +549,12 @@ def test_registered_runner_persistent_grants_and_tcp_file_delivery(
     )
     assert foreign.get('denied') and not files and 'error' not in foreign, foreign
 
-    workspace = None
-    if os.environ.get('LANGBOT_NETWORK_AGENT_WORKSPACES') == '1':
-        workspace, files = _turn(client, bot_id, {'operation': 'workspace-write'})
-        assert not files and 'error' not in workspace, workspace
-        assert workspace['box_id'].startswith('agent-') and workspace['box_id'] == first['box_id'], workspace
-
     runner_langbot_process.stop()
     for name in ('langbot.stdout.log', 'langbot.stderr.log'):
         shutil.copyfile(runner_e2e_tmpdir / name, runner_e2e_tmpdir / ('before-restart-' + name))
     assert runner_langbot_process.start(), runner_langbot_process.get_logs()
-    assert QA_RUNNER_ID in wait_for_runner(client, token)
+    assert QA_RUNNER_ID in _wait_for_qa_runner(client, token)
     assert _read_installation(db_path) == before
-    if workspace:
-        # Both private conversations use the very same Runner reuse key.
-        other, files = _turn(client, bot_id, {'operation': 'workspace-read'}, session='foreign-conversation')
-        assert not files and other.get('marker') == 'absent', other
-        assert other['box_id'] != workspace['box_id']
-        restored, files = _turn(client, bot_id, {'operation': 'workspace-read'})
-        assert not files and restored.get('marker') == workspace['run_id'], restored
-        assert restored['box_id'] == workspace['box_id']
     persisted, files = _turn(
         client, bot_id, {'operation': 'persisted', 'run_id': first['run_id'], 'file_id': first['file_id']}
     )

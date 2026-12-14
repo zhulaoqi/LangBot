@@ -127,13 +127,6 @@ const viVN = {
     },
   },
   workspaceSandbox: {
-    boxDisabled: 'Box đang tắt',
-    enableHint:
-      'Để dùng Box, hãy nhờ quản trị viên đặt box.enabled thành true trong data/config.yaml rồi khởi động lại LangBot.',
-    noneDetected: 'Không phát hiện môi trường thực thi nào',
-    runtimeHint:
-      'Box đã bật. Hãy kiểm tra xem Box Runtime có đang chạy và kết nối với LangBot không rồi thử lại.',
-    cloudHint: 'Hãy thử lại sau hoặc liên hệ với quản trị viên nền tảng.',
     available: 'Khả dụng',
     activeBadge: 'Đang dùng',
     selectTitle: 'Chọn môi trường thực thi',
@@ -195,20 +188,6 @@ const viVN = {
     current: 'Đang dùng: {{backend}}',
     unsaved: 'Chưa lưu',
     configureE2b: 'Cấu hình E2B',
-    e2bModes: {
-      platformCheckHint:
-        'Chỉ kiểm tra kết nối, không tạo sandbox hay trừ credit.',
-      title: 'Nguồn thông tin E2B',
-      platformTitle: 'Sandbox chính thức của LangBot',
-      platformDesc: 'CubeSandbox do nền tảng quản lý, tính credit theo giây.',
-      customTitle: 'E2B tự cấu hình (BYO)',
-      customDesc: 'Dùng endpoint và key E2B riêng; không tiêu tốn credit.',
-      platformSummary:
-        'Cấu hình mặc định: {{cpus}} vCPU / {{gib}} GiB · Giá: {{perSec}} credit/giây ({{perHour}} credit/giờ)',
-      platformPolicy:
-        'Tối thiểu lần đầu: {{minSeconds}} giây · Số dư tối thiểu: {{minBalance}} credit',
-      billingRulesLink: 'Xem quy tắc tính phí sandbox',
-    },
     apiUrl: 'URL API',
     sandboxUrl: 'URL sandbox',
     template: 'Mẫu',
@@ -2684,8 +2663,6 @@ const viVN = {
     layout: {
       platformTools: 'Công cụ nền tảng',
       hostTools: 'Công cụ plugin và MCP',
-      skillActivationHint:
-        'Bật công cụ activate để Agent có thể đọc hướng dẫn của các kỹ năng đã chọn.',
       toolsSheetDescription: 'Có hiệu lực sau khi lưu Agent.',
     },
     apiToolsSelectAll: 'Chọn tất cả',
@@ -2698,8 +2675,6 @@ const viVN = {
       autoRefreshLabel: 'Tự động làm mới',
       autoRefreshOff: 'Tự động làm mới: tắt',
       autoRefreshEvery: 'Làm mới mỗi {{seconds}} giây',
-      runnerDiagnostics:
-        'Khả năng và quyền của {{runner}} · {{missing}} tài nguyên đã chọn không khả dụng',
       runStatus: 'Trạng thái thực thi',
       toolCalls: 'Lượt gọi công cụ',
       delivery: 'Gửi tin nhắn',
@@ -2949,18 +2924,9 @@ const viVN = {
     basicInfoDescription: 'Đặt tên, biểu tượng và mô tả',
     runnerSettings: 'Runner',
     advanced: 'Nâng cao',
-    instructionsTitle: 'Chỉ dẫn đặt trước',
-    instructionsPreview: 'Xem trước',
-    instructionsPlaceholder:
-      'Mô tả vai trò, mục tiêu và định dạng phản hồi của tác nhân. Hỗ trợ Markdown.',
-    instructionsEmpty: 'Chưa có nội dung để xem trước.',
     eventsAndTools: 'Sự kiện và công cụ',
     eventsAndToolsDescription: 'Đặt sự kiện kích hoạt và công cụ có thể dùng.',
     bindableEvents: 'Phạm vi sự kiện có thể gắn',
-    concurrencyTitle: 'Lượt chạy đồng thời',
-    concurrencyHint:
-      'Đặt số tác vụ tối đa mà tác nhân này có thể xử lý cùng lúc (1–64). Khi đạt giới hạn, tác vụ mới sẽ chờ trong hàng đợi. Đặt 0 để không giới hạn.',
-    concurrencyQueued: 'Đang chờ trong hàng đợi',
     bindableEventsDescription:
       'Giới hạn những tuyến sự kiện bot có thể chọn Agent này. Mặc định phù hợp với hầu hết trường hợp.',
     configuredEvents: 'Sự kiện đã thêm',
@@ -5187,7 +5153,6 @@ const viVN = {
       ok: 'Thành công',
       denied: 'Bị từ chối',
       error: 'Thất bại',
-      unknown: 'Không rõ kết quả',
     },
     actions: {
       content_publish: 'Chia sẻ nội dung lên Space',
