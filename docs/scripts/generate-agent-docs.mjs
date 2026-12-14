@@ -217,8 +217,10 @@ export async function generateAgentDocs({ root = ROOT, output = path.join(root, 
   if (new Set(pages.map((page) => page.route)).size !== pages.length) throw new Error("Duplicate agent page routes");
   // Use the real static sitemap as the acceptance boundary, not a guessed count.
   const sitemap = await readFile(path.join(output, "sitemap.xml"), "utf8");
-  const actual = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => decodeURIComponent(match[1].replace(/\/$/, ""))).sort();
-  const expected = pages.map((page) => decodeURIComponent(page.url)).sort();
+  // Self-hosted builds rewrite the host away. Compare the /docs path only.
+  const sitePath = (url) => decodeURIComponent(url.replace(/\/$/, "").replace(/^https:\/\/langbot\.app/, ""));
+  const actual = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => sitePath(match[1])).sort();
+  const expected = pages.map((page) => sitePath(page.url)).sort();
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error("Agent sources do not match the exported sitemap");
   for (const page of pages) {
     const target = path.join(output, `${page.route}.md`);
