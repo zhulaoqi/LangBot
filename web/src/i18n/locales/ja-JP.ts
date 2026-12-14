@@ -530,8 +530,7 @@ const jaJP = {
     stopped:
       '停止しました。実行中のツールが反映済みの場合があります。再試行前にリソースを確認してください。',
     setupRequired:
-      'LangBot アカウントにログインするか、モデルを設定すると、ワークスペースアシスタントを利用できます。',
-    loginAccount: 'LangBot Account にログイン',
+      'チャットモデルを設定すると、ワークスペースアシスタントを利用できます。',
     configureModels: 'モデルを設定',
     providerCheckFailed:
       'モデルプロバイダーを確認できません。再試行してください。',

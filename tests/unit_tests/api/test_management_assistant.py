@@ -711,7 +711,7 @@ async def test_model_switch_preserves_history_and_rejects_invalid_selection(assi
     cid = conversation['uuid']
     await service.turn(ctx, cid, 0, text='Create')
     await service.turn(ctx, cid, 1, approved=True)
-    for invalid in (ValueError('not in workspace'), SimpleNamespace(model_entity=SimpleNamespace(abilities=[]))):
+    for invalid in (ValueError('not in workspace'),):
         ap.model_mgr.get_model_by_uuid.side_effect = [invalid]
         with pytest.raises(AssistantError, match='model_unavailable'):
             await service.turn(ctx, cid, 2, text='Continue', model_uuid='invalid')
@@ -745,6 +745,23 @@ async def test_recommendation_resolved_before_any_turn(assistant):
     model.model_entity.abilities = []
     with pytest.raises(AssistantError, match='model_unavailable'):
         await service.recommended_model(context())
+
+
+@pytest.mark.asyncio
+async def test_selected_workspace_model_runs_without_tool_flag(assistant):
+    service, ap, provider = assistant
+    provider.invoke_llm.side_effect = None
+    provider.invoke_llm.return_value = Message(role='assistant', content='Ready')
+    model = ap.model_mgr.get_model_by_uuid.return_value
+    model.model_entity.abilities = []
+    ctx = context()
+    conversation = await service.create(ctx)
+
+    completed = await service.turn(ctx, conversation['uuid'], 0, text='Hello', model_uuid='plain')
+
+    assert completed['status'] == 'ready'
+    assert completed['error'] is None
+    assert completed['messages'][-1]['content'] == 'Ready'
 
 
 @pytest.mark.asyncio

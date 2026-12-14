@@ -523,8 +523,7 @@ const enUS = {
     stopped:
       'Stopped. An in-progress tool may already have taken effect. Check its resource before retrying.',
     setupRequired:
-      'Sign in to LangBot Account or configure a model to start using the workspace assistant.',
-    loginAccount: 'Sign in to LangBot Account',
+      'Configure a chat model to start using the workspace assistant.',
     configureModels: 'Configure models',
     providerCheckFailed: 'Could not check model providers. Please try again.',
     retrySetup: 'Retry',

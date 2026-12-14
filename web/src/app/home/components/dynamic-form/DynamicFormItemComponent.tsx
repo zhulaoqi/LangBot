@@ -146,6 +146,7 @@ export default function DynamicFormItemComponent({
   requiredModelAbility,
   compactModelSelector = false,
   selectedModelLabel,
+  suppressSpaceLogin = false,
 }: {
   config: IDynamicFormItemSchema;
   field: ControllerRenderProps<any, any>;
@@ -156,6 +157,7 @@ export default function DynamicFormItemComponent({
   requiredModelAbility?: string;
   compactModelSelector?: boolean;
   selectedModelLabel?: string;
+  suppressSpaceLogin?: boolean;
 }) {
   const [llmModels, setLlmModels] = useState<LLMModel[]>([]);
   const [embeddingModels, setEmbeddingModels] = useState<EmbeddingModel[]>([]);
@@ -297,8 +299,12 @@ export default function DynamicFormItemComponent({
   };
 
   // Whether to show Space login CTA in model selectors
+  const spaceModelsSelectable =
+    !systemInfo.disable_models_service && userInfo?.account_type === 'space';
   const showSpaceLoginCTA =
-    !systemInfo.disable_models_service && userInfo?.account_type !== 'space';
+    !suppressSpaceLogin &&
+    !spaceModelsSelectable &&
+    !systemInfo.disable_models_service;
 
   const handleSpaceLogin = () => {
     try {
@@ -784,7 +790,7 @@ export default function DynamicFormItemComponent({
                       </div>
                     </div>
                   </SelectGroup>
-                ) : !systemInfo.disable_models_service ? (
+                ) : spaceModelsSelectable ? (
                   // User is logged into Space — show space models normally
                   Object.entries(groupedSpaceModels).map(
                     ([providerName, models]) => (

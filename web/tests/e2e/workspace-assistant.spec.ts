@@ -863,7 +863,7 @@ test('without usable models shows setup only and rechecks after model settings c
   });
   await expect(
     setup.getByRole('button', { name: 'Sign in to LangBot Account' }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(setup.getByRole('textbox')).toHaveCount(0);
   expect(recommendations).toBe(0);
   await setup.getByRole('button', { name: 'Configure models' }).click();
@@ -879,49 +879,43 @@ test('without usable models shows setup only and rechecks after model settings c
   ).toContainText('Valid Mock Model');
 });
 
-test('setup login starts the existing LangBot Account authorization flow', async ({
+test('a workspace chat model opens the assistant without another login', async ({
   page,
 }) => {
   await installLangBotApiMocks(page, {
     authenticated: true,
     withAssistant: true,
   });
-  await page.route('**/api/v1/provider/providers', (route) =>
+  await page.route('**/api/v1/provider/models/llm*', (route) =>
     route.fulfill({
-      json: { code: 0, data: { providers: [] } },
-    }),
-  );
-  await page.route('**/api/v1/provider/models/llm', (route) =>
-    route.fulfill({ json: { code: 0, data: { models: [] } } }),
-  );
-  const authorizationUrl =
-    'https://space.langbot.app/authorize?state=assistant-bind-state';
-  await page.route('**/api/v1/user/space/bind-authorize-url?**', (route) =>
-    route.fulfill({
-      json: { code: 0, data: { authorize_url: authorizationUrl } },
+      json: {
+        code: 0,
+        data: {
+          models: [
+            {
+              uuid: 'llm-local',
+              name: 'Workspace model',
+              abilities: [],
+              provider: {
+                uuid: 'provider',
+                name: 'Custom',
+                requester: 'openai-chat-completions',
+              },
+            },
+          ],
+        },
+      },
     }),
   );
   await page.goto('/home/bots');
-  const origin = new URL(page.url()).origin;
-  const request = page.waitForRequest(
-    (request) =>
-      new URL(request.url()).pathname ===
-      '/api/v1/user/space/bind-authorize-url',
-  );
-  await page
-    .getByRole('dialog', { name: 'Workspace assistant' })
-    .getByRole('button', { name: 'Sign in to LangBot Account' })
-    .click();
-  const authorization = await request;
-  expect(authorization.method()).toBe('GET');
-  expect(new URL(authorization.url()).searchParams.get('redirect_uri')).toBe(
-    `${origin}/auth/space/callback?mode=bind`,
-  );
-  expect(authorization.headers()['authorization']).toBe(
-    'Bearer playwright-token',
-  );
-  expect(authorization.headers()['x-workspace-id']).toBeUndefined();
-  await expect(page).toHaveURL(authorizationUrl);
+  const assistant = page.getByRole('dialog', { name: 'Workspace assistant' });
+  await expect(
+    assistant.getByRole('button', { name: 'Sign in to LangBot Account' }),
+  ).toHaveCount(0);
+  await expect(
+    assistant.getByRole('combobox', { name: 'Select Model' }),
+  ).toContainText('Workspace model');
+  await expect(assistant.getByRole('textbox')).toBeVisible();
 });
 
 test('switches conversations, restores background progress after reload and stops only the selected task', async ({

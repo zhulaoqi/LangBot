@@ -42,7 +42,6 @@ import {
   userInfo,
 } from '@/app/infra/http';
 import { toast } from 'sonner';
-import { httpClient } from '@/app/infra/http/HttpClient';
 import { MODEL_CONFIGURATION_CHANGED } from '@/app/infra/http/modelConfigEvents';
 import SettingsDialog, {
   SettingsSection,
@@ -91,7 +90,10 @@ import {
   setDraftWorking,
   type DraftChanges,
 } from './workflow-draft';
-import { LANGBOT_MODELS_PROVIDER_REQUESTER } from '../models-dialog/types';
+import {
+  preferredAssistantModel,
+  usableAssistantModels,
+} from './assistant-models.mjs';
 
 type ModelRef = { uuid: string; name?: string };
 
@@ -119,7 +121,6 @@ function AssistantEntry({ storageKey }: { storageKey: string }) {
   const [failed, setFailed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [section, setSection] = useState<SettingsSection>('models');
-  const [loginBusy, setLoginBusy] = useState(false);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -130,19 +131,16 @@ function AssistantEntry({ storageKey }: { storageKey: string }) {
       try {
         const { models } = await backendClient.getProviderLLMModels();
         if (active && currentCheck === latestCheck) {
-          const usableModels = models.filter(
-            (model) =>
-              !!model.uuid?.trim() &&
-              model.abilities?.includes('func_call') &&
-              (model.provider?.requester !==
-                LANGBOT_MODELS_PROVIDER_REQUESTER ||
-                (userInfo?.account_type === 'space' &&
-                  !systemInfo.disable_models_service)),
-          );
+          const usableModels = usableAssistantModels(models, {
+            accountType: userInfo?.account_type,
+            modelsServiceDisabled: systemInfo.disable_models_service,
+          });
           setAvailable(usableModels.length > 0);
           setModels(usableModels.map(({ uuid, name }) => ({ uuid, name })));
           const firstLocalModel =
-            userInfo?.account_type !== 'space' ? usableModels[0] : undefined;
+            userInfo?.account_type !== 'space'
+              ? preferredAssistantModel(usableModels)
+              : undefined;
           setLocalModel(
             firstLocalModel
               ? { uuid: firstLocalModel.uuid, name: firstLocalModel.name }
@@ -163,19 +161,6 @@ function AssistantEntry({ storageKey }: { storageKey: string }) {
       window.removeEventListener(MODEL_CONFIGURATION_CHANGED, check);
     };
   }, [settingsOpen, retry]);
-
-  async function login() {
-    setLoginBusy(true);
-    try {
-      const response = await httpClient.getSpaceBindAuthorizeUrl(
-        `${window.location.origin}/auth/space/callback?mode=bind`,
-      );
-      window.location.href = response.authorize_url;
-    } catch {
-      toast.error(t('common.spaceLoginFailed'));
-      setLoginBusy(false);
-    }
-  }
 
   return (
     <>
@@ -208,25 +193,16 @@ function AssistantEntry({ storageKey }: { storageKey: string }) {
                   {t('assistant.retrySetup')}
                 </Button>
               ) : available === false ? (
-                <>
-                  <Button
-                    size="sm"
-                    disabled={loginBusy}
-                    onClick={() => void login()}
-                  >
-                    {t('assistant.loginAccount')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setSection('models');
-                      setSettingsOpen(true);
-                    }}
-                  >
-                    {t('assistant.configureModels')}
-                  </Button>
-                </>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSection('models');
+                    setSettingsOpen(true);
+                  }}
+                >
+                  {t('assistant.configureModels')}
+                </Button>
               ) : null}
             </div>
           </div>
@@ -1734,7 +1710,7 @@ function AssistantPanel({
                           ref: () => {},
                           disabled: false,
                         }}
-                        requiredModelAbility="func_call"
+                        suppressSpaceLogin
                         compactModelSelector
                         selectedModelLabel={modelName}
                       />

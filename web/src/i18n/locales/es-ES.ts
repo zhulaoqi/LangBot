@@ -528,8 +528,7 @@ const esES = {
     stopped:
       'Detenido. Una herramienta en curso puede haber surtido efecto. Comprueba el recurso antes de reintentar.',
     setupRequired:
-      'Inicia sesión con tu cuenta de LangBot o configura un modelo para empezar a usar el asistente del espacio de trabajo.',
-    loginAccount: 'Iniciar sesión en LangBot Account',
+      'Configura un modelo de chat para empezar a usar el asistente del espacio de trabajo.',
     configureModels: 'Configurar modelos',
     providerCheckFailed:
       'No se pudieron comprobar los proveedores. Inténtalo de nuevo.',

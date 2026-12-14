@@ -517,8 +517,7 @@ const viVN = {
     stopped:
       'Đã dừng. Công cụ có thể đã thực hiện thay đổi. Kiểm tra tài nguyên trước khi thử lại.',
     setupRequired:
-      'Đăng nhập bằng tài khoản LangBot hoặc cấu hình mô hình để bắt đầu sử dụng trợ lý không gian làm việc.',
-    loginAccount: 'Đăng nhập LangBot Account',
+      'Cấu hình một mô hình hội thoại để bắt đầu sử dụng trợ lý không gian làm việc.',
     configureModels: 'Cấu hình mô hình',
     providerCheckFailed: 'Không thể kiểm tra nhà cung cấp. Vui lòng thử lại.',
     retrySetup: 'Thử lại',
