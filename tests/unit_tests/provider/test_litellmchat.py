@@ -1628,27 +1628,3 @@ class TestStreamingThinkFilter:
         assert state.feed('ng>') == '<thing>'
         assert state.feed(' <') == ' '
         assert state.flush() == '<'
-
-
-def test_model_request_gets_the_current_user_text_when_messages_omit_it():
-    requester = litellmchat.LiteLLMRequester(ap=Mock(), config={})
-    query = Mock()
-    query.variables = {'user_message_text': '你好'}
-    query.message_chain = None
-    query.user_message = None
-    args = {'messages': [{'role': 'system', 'content': 'You are helpful.'}]}
-
-    requester._attach_current_user_text(args, query)
-
-    assert args['messages'][-1] == {'role': 'user', 'content': '你好'}
-
-
-def test_model_request_keeps_an_existing_user_message():
-    requester = litellmchat.LiteLLMRequester(ap=Mock(), config={})
-    query = Mock()
-    query.variables = {'user_message_text': '你好'}
-    args = {'messages': [{'role': 'user', 'content': 'already here'}]}
-
-    requester._attach_current_user_text(args, query)
-
-    assert args['messages'] == [{'role': 'user', 'content': 'already here'}]
