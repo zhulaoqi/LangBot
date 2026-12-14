@@ -17,7 +17,7 @@ from ....utils import importutil
 
 from . import groups
 from . import group
-from .docs_proxy import docs_proxy_target
+from ..docs_proxy import docs_proxy_target
 from .groups import provider as groups_provider
 from .groups import platform as groups_platform
 from .groups import pipelines as groups_pipelines
