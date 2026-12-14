@@ -1540,6 +1540,72 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
                 return
             yield chunk
 
+    @staticmethod
+    def _content_text(content) -> str:
+        if isinstance(content, str):
+            return content.strip()
+        if isinstance(content, list):
+            parts = []
+            for part in content:
+                text = part.get('text') if isinstance(part, dict) else getattr(part, 'text', None)
+                if isinstance(text, str) and text.strip():
+                    parts.append(text.strip())
+            return '\n'.join(parts)
+        return ''
+
+    @classmethod
+    def _messages_have_user_text(cls, messages) -> bool:
+        if not isinstance(messages, list):
+            return False
+        for item in messages:
+            role = item.get('role') if isinstance(item, dict) else getattr(item, 'role', None)
+            content = item.get('content') if isinstance(item, dict) else getattr(item, 'content', None)
+            if role == 'user' and cls._content_text(content):
+                return True
+        return False
+
+    @staticmethod
+    def _current_user_text(query) -> str:
+        """Text the user just sent, recovered when the model payload dropped it."""
+        variables = getattr(query, 'variables', None)
+        if isinstance(variables, dict):
+            stored = variables.get('user_message_text')
+            if isinstance(stored, str) and stored.strip():
+                return stored.strip()
+        chain = getattr(query, 'message_chain', None)
+        try:
+            components = getattr(chain, 'root', None)
+            if not isinstance(components, list):
+                components = list(chain or [])
+        except TypeError:
+            components = []
+        chain_text = ''.join(str(getattr(component, 'text', '') or '') for component in components).strip()
+        if chain_text:
+            return chain_text
+        return LiteLLMRequester._content_text(getattr(getattr(query, 'user_message', None), 'content', None))
+
+    def _attach_current_user_text(self, args: dict, query) -> None:
+        """Put the current user text on the provider request when it is missing."""
+        messages = args.get('messages')
+        if not isinstance(messages, list):
+            messages = []
+        if self._messages_have_user_text(messages):
+            args['messages'] = messages
+            return
+        text = self._current_user_text(query)
+        if not text:
+            return
+        for item in messages:
+            if isinstance(item, dict) and item.get('role') == 'user':
+                item['content'] = text
+                break
+        else:
+            messages.append({'role': 'user', 'content': text})
+        args['messages'] = messages
+        request_logger = getattr(self.ap, 'logger', None)
+        if request_logger is not None:
+            request_logger.warning('Attached missing user text to the model request length=%s', len(text))
+
     async def _build_completion_args(
         self,
         model: requester.RuntimeLLMModel,
@@ -1547,6 +1613,7 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         funcs: typing.List[resource_tool.LLMTool] = None,
         extra_args: dict[str, typing.Any] = {},
         stream: bool = False,
+        query: pipeline_query.Query | None = None,
     ) -> dict:
         """Build common completion arguments for invoke_llm and invoke_llm_stream."""
         preparation_start = time.perf_counter()
@@ -1669,6 +1736,7 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
             cache_family = self._infer_reasoning_family_from_model_name(model.model_entity.name) or cache_family
         apply_prompt_caching(args, state, provider=self._get_custom_llm_provider(), family=cache_family)
         self._apply_transport(args, model, extra_args)
+        self._attach_current_user_text(args, query)
         if state:
             state.metrics['preparation_ms'] = round(
                 state.metrics.get('preparation_ms', 0) + (time.perf_counter() - preparation_start) * 1000, 3
@@ -1801,7 +1869,7 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         remove_think: bool = False,
     ) -> tuple[provider_message.Message, dict]:
         """Invoke LLM and return message with usage info."""
-        args = await self._build_completion_args(model, messages, funcs, extra_args, stream=False)
+        args = await self._build_completion_args(model, messages, funcs, extra_args, stream=False, query=query)
 
         async with self._client_args(args) as args:
             try:
@@ -1851,7 +1919,7 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         remove_think: bool = False,
     ) -> provider_message.MessageChunk:
         """Invoke LLM streaming and yield chunks."""
-        args = await self._build_completion_args(model, messages, funcs, extra_args, stream=True)
+        args = await self._build_completion_args(model, messages, funcs, extra_args, stream=True, query=query)
 
         chunk_idx = 0
         role = 'assistant'
