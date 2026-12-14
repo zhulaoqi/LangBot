@@ -37,9 +37,9 @@ sdk/.mypy_cache/
 sdk/.ruff_cache/
 **/*.lbpkg
 
-# Not needed at runtime: documentation (incl. ~70 MB of images), tests,
-# repo-level dev tooling and agent skills.
-docs/
+# Not needed at runtime: tests, repo-level dev tooling and agent skills.
+# The documentation source stays in the context. docker/langbot/Dockerfile
+# builds it into /docs. Generated docs directories are ignored above.
 dev-docs/
 tests/
 tools/
