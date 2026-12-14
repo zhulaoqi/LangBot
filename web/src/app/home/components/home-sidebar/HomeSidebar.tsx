@@ -2060,7 +2060,6 @@ export default function HomeSidebar({
           console.error('Failed to fetch releases:', error);
         });
     }
-
   }, []);
 
   useEffect(() => {

@@ -200,7 +200,7 @@ async def test_stream_holds_pool_lease_until_consumer_close(cancel):
             closed.set()
 
     with patch('langbot.pkg.provider.modelmgr.requesters.litellmchat.acompletion', new=AsyncMock(return_value=raw())):
-        stream = adapter.invoke_llm_stream(None, model, [])
+        stream = adapter.invoke_llm_stream(None, model, [Message(role='user', content='Hi')])
         await anext(stream)
         client = adapter._http_pool.client
         await adapter.aclose()
@@ -305,7 +305,9 @@ async def test_budget_mapping_through_existing_extra_args(provider, name, budget
     model = _runtime_model(adapter, name=name)
     model.provider.token_mgr.get_token = Mock(return_value='test')
     args = await adapter._build_completion_args(
-        model, [], extra_args={'reasoning_config': {'budget_tokens': budget}, 'max_tokens': 4096}
+        model,
+        [Message(role='user', content='Hi')],
+        extra_args={'reasoning_config': {'budget_tokens': budget}, 'max_tokens': 4096},
     )
     for key, value in expected.items():
         assert args[key] == value
@@ -329,7 +331,11 @@ async def test_budget_not_silently_dropped_on_unsupported_model(provider, name, 
     model = _runtime_model(adapter, name=name)
     model.provider.token_mgr.get_token = Mock(return_value='test')
     with pytest.raises(RequesterError, match='budget'):
-        await adapter._build_completion_args(model, [], extra_args={'reasoning_config': {'budget_tokens': budget}})
+        await adapter._build_completion_args(
+            model,
+            [Message(role='user', content='Hi')],
+            extra_args={'reasoning_config': {'budget_tokens': budget}},
+        )
 
 
 def test_runner_level_replaces_call_and_model_budget():
@@ -528,7 +534,7 @@ async def test_codex_reuses_real_connection(monkeypatch):
     model = SimpleNamespace(model_entity=SimpleNamespace(name='test', extra_args={}, reasoning_config=None))
     try:
         for _ in range(2):
-            message, _ = await adapter.invoke_llm(None, model, [])
+            message, _ = await adapter.invoke_llm(None, model, [Message(role='user', content='Hi')])
             assert message.content == 'ok'
         assert sockets[0] is sockets[1]
     finally:

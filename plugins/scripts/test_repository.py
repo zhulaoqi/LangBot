@@ -148,6 +148,8 @@ class RepositoryTests(unittest.TestCase):
             data = workflow(path.name)
             events = data.get('on', data.get(True))
             self.assertNotIn('release', events)
+            self.assertIn('workflow_dispatch', events, path.name)
+            self.assertLessEqual(set(events), {'workflow_dispatch', 'workflow_call'}, path.name)
             self.assertNotIn('langbot-app/langbot-plugins', text)
             self.assertNotIn('secrets.', text)
             # Released and candidate SDK plugin consumers need their actual
@@ -176,7 +178,6 @@ class RepositoryTests(unittest.TestCase):
                     'pyproject.toml',
                     'uv.lock',
                 }
-                self.assertIn('pull_request', events, path.name)
             for event in ('push', 'pull_request'):
                 if event in events:
                     paths = set(events[event]['paths'])

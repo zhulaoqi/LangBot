@@ -12,6 +12,7 @@ from langbot.pkg.provider.modelmgr.http_pool import _CompletedSSEStream, Request
 from langbot.pkg.provider.modelmgr.errors import RequesterError
 from langbot.pkg.provider.modelmgr.requesters.litellmchat import LiteLLMRequester
 from langbot.pkg.provider.modelmgr.request_policy import CallState, RequestPolicy, current_call
+from langbot_plugin.api.entities.builtin.provider.message import Message
 from tests.unit_tests.provider.test_reasoning_control import _runtime_model
 from scripts.probes.llm_latency_probe import SSEMeter, cache_tokens
 
@@ -108,7 +109,10 @@ async def test_real_stream_reuses_socket_and_preserves_late_usage(monkeypatch, p
             state = CallState(RequestPolicy())
             token = current_call.set(state)
             try:
-                chunks = [chunk async for chunk in adapter.invoke_llm_stream(None, model, [])]
+                chunks = [
+                    chunk
+                    async for chunk in adapter.invoke_llm_stream(None, model, [Message(role='user', content='Hi')])
+                ]
                 assert ''.join(chunk.content or '' for chunk in chunks) == 'hello'
                 assert state.usage['prompt_tokens_details']['cached_tokens'] == 12
             finally:
@@ -274,7 +278,7 @@ async def test_real_openai_stream_close_disconnects_upstream(monkeypatch):
     await adapter.initialize()
     model = _runtime_model(adapter, name='gpt-4o')
     model.provider.token_mgr.get_token = lambda: 'test'
-    stream = adapter.invoke_llm_stream(None, model, [])
+    stream = adapter.invoke_llm_stream(None, model, [Message(role='user', content='Hi')])
     try:
         assert (await anext(stream)).content == 'hello'
         await stream.aclose()

@@ -14,7 +14,7 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from langbot.pkg.entity.persistence import agent, model, workspace  # noqa: F401
+from langbot.pkg.entity.persistence import agent, metadata, model, workspace  # noqa: F401
 from langbot.pkg.entity.persistence.base import Base
 from langbot.pkg.persistence import mgr as persistence_mgr_module
 from langbot.pkg.persistence.databases.sqlite import SQLiteDatabaseManager
@@ -46,6 +46,30 @@ def _runtime_instance(monkeypatch) -> None:
     monkeypatch.setattr(persistence_mgr_module.constants, 'instance_id', 'test-instance')
 
 
+async def _provision_sqlite_schema(ap: SimpleNamespace) -> None:
+    """Provision the schema that production operators apply from sql/."""
+
+    database_manager = SQLiteDatabaseManager(ap)
+    await database_manager.initialize()
+    try:
+        async with database_manager.engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+            await connection.execute(
+                sa.insert(metadata.Metadata).values(key='instance_uuid', value='test-instance')
+            )
+            await connection.execute(
+                sa.insert(workspace.Workspace).values(
+                    uuid='workspace-a',
+                    instance_uuid='test-instance',
+                    name='workspace-a',
+                    slug='workspace-a',
+                    source=workspace.WorkspaceSource.LOCAL.value,
+                )
+            )
+    finally:
+        await database_manager.engine.dispose()
+
+
 async def _sqlite_manager(tmp_path) -> tuple[PersistenceManager, object]:
     engine = create_async_engine(f'sqlite+aiosqlite:///{tmp_path / "scoped.db"}')
     async with engine.begin() as connection:
@@ -65,8 +89,9 @@ async def _sqlite_manager(tmp_path) -> tuple[PersistenceManager, object]:
 
 
 @pytest.mark.asyncio
-async def test_initialize_bootstraps_sqlite_schema_and_updates_compatibility_provider(tmp_path) -> None:
+async def test_initialize_uses_preprovisioned_sqlite_schema_and_updates_compatibility_provider(tmp_path) -> None:
     ap = _application(tmp_path)
+    await _provision_sqlite_schema(ap)
     manager = PersistenceManager(ap)
     ap.persistence_mgr = manager
     try:
@@ -119,6 +144,7 @@ async def test_initialize_bootstraps_sqlite_schema_and_updates_compatibility_pro
 @pytest.mark.asyncio
 async def test_initialize_refuses_to_reuse_a_different_runtime_instance_uuid(tmp_path, monkeypatch) -> None:
     ap = _application(tmp_path)
+    await _provision_sqlite_schema(ap)
     manager = PersistenceManager(ap)
     ap.persistence_mgr = manager
     try:
@@ -133,6 +159,7 @@ async def test_initialize_refuses_to_reuse_a_different_runtime_instance_uuid(tmp
 @pytest.mark.asyncio
 async def test_create_tables_rejects_an_empty_runtime_instance_uuid(tmp_path, monkeypatch) -> None:
     ap = _application(tmp_path)
+    await _provision_sqlite_schema(ap)
     manager = PersistenceManager(ap)
     ap.persistence_mgr = manager
     try:
@@ -278,6 +305,7 @@ async def test_sqlite_foreign_keys_are_enabled_once_for_pooled_connections(tmp_p
 @pytest.mark.asyncio
 async def test_initialize_enables_foreign_keys_for_new_sqlite_connections(tmp_path) -> None:
     ap = _application(tmp_path)
+    await _provision_sqlite_schema(ap)
     manager = PersistenceManager(ap)
     ap.persistence_mgr = manager
     try:
