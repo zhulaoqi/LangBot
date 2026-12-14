@@ -1,33 +1,6 @@
 name: Plugins / Runner tests
 
 on:
-  pull_request:
-    paths:
-      - "sdk/**"
-      - "src/langbot/pkg/api/application/**"
-      - "src/langbot/pkg/core/stages/**"
-      - "src/langbot/pkg/entity/**"
-      - "src/langbot/pkg/plugin/**"
-      - "src/langbot/pkg/workspace/**"
-      - "scripts/build/generate_plugin_workspace_api.py"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "src/langbot/pkg/agent/**"
-      - "src/langbot/pkg/box/**"
-      - "src/langbot/pkg/pipeline/**"
-      - "src/langbot/pkg/storage/**"
-      - ".github/workflows/plugins-local-agent-tests.yml"
-      - "plugins/pytest.ini"
-      - "plugins/Runner/**"
-      # Community-maintained Runners stay in the repo but are not covered by
-      # official tests or certification, so their changes do not trigger this job.
-      - "!plugins/Runner/coze-agent/**"
-      - "!plugins/Runner/dashscope-agent/**"
-      - "!plugins/Runner/deerflow-agent/**"
-      - "!plugins/Runner/langflow-agent/**"
-      - "!plugins/Runner/tbox-agent/**"
-      - "!plugins/Runner/weknora-agent/**"
-      - ".github/workflows/plugins-runner-tests.yml"
   workflow_dispatch:
   workflow_call:
 

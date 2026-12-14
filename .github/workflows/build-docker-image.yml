@@ -1,8 +1,7 @@
 name: Build Docker Image
 on:
-  ## 发布release的时候会自动构建
-  release:
-    types: [published]
+  workflow_dispatch:
+
 jobs:
   publish-docker-image:
     if: ${{ !startsWith(github.event.release.tag_name, 'plugins/') && startsWith(github.event.release.tag_name, 'v') }}

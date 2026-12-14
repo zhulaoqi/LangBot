@@ -1,11 +1,6 @@
 name: Plugins / Misc plugin tests
 
 on:
-  pull_request:
-    paths:
-      - "plugins/pytest.ini"
-      - "plugins/misc/**"
-      - ".github/workflows/plugins-misc-tests.yml"
   workflow_dispatch:
   workflow_call:
 

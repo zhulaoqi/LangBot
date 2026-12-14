@@ -1,24 +1,6 @@
 name: Lint
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'tools/**'
-      - 'sdk/src/langbot_plugin/**'
-      - 'scripts/gates/*check_traceback_logging.py'
-      - 'scripts/gates/*check_storage_boundaries.py'
-      - 'scripts/gates/storage_boundaries_baseline.json'
-      - 'scripts/gates/storage_boundaries_readiness.json'
-      - 'scripts/gates/*check_module_graph.py'
-      - 'scripts/gates/check_tools_boundaries.py'
-      - 'scripts/gates/test_check_tools_boundaries.py'
-      - 'scripts/gates/module_graph.json'
-      - 'scripts/gates/*check_refactor_readiness.py'
-      - 'pyproject.toml'
-      - '.github/workflows/lint.yml'
   workflow_dispatch:
   workflow_call:
 

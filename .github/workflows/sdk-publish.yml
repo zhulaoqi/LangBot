@@ -7,9 +7,6 @@ name: SDK / Publish to PyPI
 # check reads this repository's release list.
 
 on:
-  push:
-    tags:
-      - 'sdk/v*'
   workflow_dispatch:
     inputs:
       tag:

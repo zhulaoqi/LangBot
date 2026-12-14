@@ -1,7 +1,6 @@
 name: Plugins / LangRAG tests
 
 on:
-  # PRs exercise this consumer via plugins-knowledgeengine-shared-tests.yml; keep isolated manual repro.
   workflow_dispatch:
 
 permissions:

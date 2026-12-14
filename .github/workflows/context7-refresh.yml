@@ -6,12 +6,6 @@ name: Refresh Context7 docs
 # Until the secret exists every run is a no-op instead of a failure.
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - "docs/en/**"
-      - "context7.json"
-      - ".github/workflows/context7-refresh.yml"
   workflow_dispatch:
 
 permissions:

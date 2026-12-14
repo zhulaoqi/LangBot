@@ -3,8 +3,6 @@ name: Build fnOS FPK
 on:
   workflow_dispatch:
   ## 发布release的时候会自动构建
-  release:
-    types: [published]
 
 permissions:
   contents: write

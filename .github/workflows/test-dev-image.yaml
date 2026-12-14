@@ -1,12 +1,7 @@
 name: Test Dev Image
 
 on:
-  workflow_run:
-    workflows: ["Build Dev Image"]
-    types:
-      - completed
-    branches:
-      - master
+  workflow_dispatch:
 
 jobs:
   test-dev-image:

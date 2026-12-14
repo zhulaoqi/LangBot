@@ -1,16 +1,7 @@
 name: Box lifecycle measurements
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/box-lifecycle-measurements.yml'
-      - 'tests/e2e/benchmark_assistant_box_lifecycle.py'
-      - 'tests/e2e/bench_workspace_checkpoint.py'
-      - 'sdk/src/langbot_plugin/box/workspace_checkpoint.py'
-      - 'src/langbot/pkg/box/checkpoints.py'
   workflow_dispatch:
-  schedule:
-    - cron: '43 2 * * 2'
 
 permissions:
   contents: read

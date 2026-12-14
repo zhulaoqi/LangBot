@@ -1,27 +1,13 @@
 name: Workflow E2E
 
 on:
+  workflow_dispatch:
   workflow_call:
     inputs:
       stack_only:
         description: The caller already runs the unit, migration and WebUI suites
         type: boolean
         default: false
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - 'src/langbot/pkg/workflow/**'
-      - 'src/langbot/pkg/api/http/service/workflow*.py'
-      - 'src/langbot/pkg/api/http/controller/groups/workflows/**'
-      - 'src/langbot/pkg/api/application/workflow_operations.py'
-      - 'src/langbot/pkg/schedule/**'
-      - 'tests/unit_tests/workflow/**'
-      - 'tests/unit_tests/platform/test_workflow_routing.py'
-      - 'tests/integration/persistence/test_workflow_migration.py'
-      - 'tests/e2e/test_workflow_e2e.py'
-      - 'web/src/app/home/workflows/**'
-      - 'web/tests/e2e/workflow.spec.ts'
-      - '.github/workflows/workflow-e2e.yml'
 
 permissions:
   contents: read

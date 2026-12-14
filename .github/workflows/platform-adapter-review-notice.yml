@@ -1,8 +1,7 @@
 name: Platform Adapter Review Notice
 
 on:
-  pull_request_target:
-    types: [opened, ready_for_review, synchronize]
+  workflow_dispatch:
 
 permissions:
   contents: read

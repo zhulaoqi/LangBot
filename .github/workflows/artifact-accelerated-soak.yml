@@ -1,8 +1,6 @@
 name: Artifact accelerated soak
 
 on:
-  schedule:
-    - cron: '43 3 * * *'
   workflow_dispatch:
 
 permissions:

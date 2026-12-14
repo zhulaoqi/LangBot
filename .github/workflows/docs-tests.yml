@@ -1,8 +1,6 @@
 name: Docs tests
 
 on:
-  pull_request:
-    paths: ['docs/**', '.github/workflows/*docs*.yml', '.github/workflows/sync-github-wiki.yml', '.github/workflows/sync-blog-articles.yml']
   workflow_dispatch:
   workflow_call:
 

@@ -1,19 +1,9 @@
 name: Remote Runner file exchange
 
 on:
-  workflow_call:
-  pull_request:
-    paths:
-      - 'plugins/Runner/**'
-      - 'sdk/**'
-      - 'src/langbot/pkg/agent/runner/**'
-      - 'src/langbot/pkg/plugin/**'
-      - 'src/langbot/pkg/storage/artifacts.py'
-      - 'tests/e2e/test_remote_runner_file_delivery.py'
-      - 'tests/e2e/test_codex_video_delivery.py'
-      - 'tests/e2e/test_external_runners_protocol_e2e.py'
-      - '.github/workflows/remote-runner-files.yml'
   workflow_dispatch:
+
+  workflow_call:
 
 permissions:
   contents: read

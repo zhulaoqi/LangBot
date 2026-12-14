@@ -1,33 +1,6 @@
 name: Artifact QA
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - '.github/workflows/artifact-qa.yml'
-      - 'tools/verify_junit.py'
-      - 'tests/**/test_artifact*.py'
-      - 'tests/utils/**/*artifact*'
-      - 'tests/utils/required_suites.py'
-      - 'tests/utils/legacy_plugin_contract.py'
-      - 'tests/e2e/**'
-      - 'src/langbot/pkg/api/**'
-      - 'src/langbot/pkg/agent/**'
-      - 'src/langbot/pkg/box/**'
-      - 'src/langbot/pkg/core/**'
-      - 'src/langbot/pkg/entity/persistence/**'
-      - 'src/langbot/pkg/persistence/**'
-      - 'src/langbot/pkg/pipeline/**'
-      - 'src/langbot/pkg/platform/**'
-      - 'src/langbot/pkg/plugin/**'
-      - 'src/langbot/pkg/provider/**'
-      - 'src/langbot/pkg/storage/**'
-      - 'src/langbot/templates/**'
-      - 'plugins/Runner/LocalAgent/**'
-      - 'sdk/**'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - 'pytest.ini'
   workflow_dispatch:
 
 permissions:

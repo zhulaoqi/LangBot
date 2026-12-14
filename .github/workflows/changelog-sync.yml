@@ -6,8 +6,6 @@ name: Changelog Sync
 # notes) and is idempotent: a version already in the changelog is skipped.
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:

@@ -3,8 +3,6 @@ name: Build Release Artifacts
 on:
   workflow_dispatch:
   ## 发布release的时候会自动构建
-  release:
-    types: [published]
 
 jobs:
   build-artifacts:

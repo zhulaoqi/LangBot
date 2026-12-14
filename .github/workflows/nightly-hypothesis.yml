@@ -1,16 +1,6 @@
 name: Nightly Hypothesis Fuzz
 
 on:
-  workflow_call:
-    inputs:
-      scale:
-        description: 'Multiplier for Hypothesis max_examples in nightly profile'
-        type: string
-        default: '8'
-      step_scale:
-        description: 'Multiplier for Hypothesis stateful_step_count in nightly profile'
-        type: string
-        default: '2'
   workflow_dispatch:
     inputs:
       scale:
@@ -29,6 +19,17 @@ on:
         description: 'Space-separated pytest target paths'
         type: string
         default: 'tests/unit_tests'
+
+  workflow_call:
+    inputs:
+      scale:
+        description: 'Multiplier for Hypothesis max_examples in nightly profile'
+        type: string
+        default: '8'
+      step_scale:
+        description: 'Multiplier for Hypothesis stateful_step_count in nightly profile'
+        type: string
+        default: '2'
 
 permissions:
   contents: read

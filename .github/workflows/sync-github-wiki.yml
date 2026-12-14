@@ -1,22 +1,6 @@
 name: Sync GitHub Wiki
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - "docs/en/**"
-      - "docs/zh/**"
-      - "docs/ja/**"
-      - "docs/scripts/build-github-wiki.py"
-      - ".github/workflows/sync-github-wiki.yml"
-  pull_request:
-    paths:
-      - "docs/en/**"
-      - "docs/zh/**"
-      - "docs/ja/**"
-      - "docs/scripts/build-github-wiki.py"
-      - "docs/tests/test_build_github_wiki.py"
-      - ".github/workflows/sync-github-wiki.yml"
   workflow_dispatch:
 
 permissions:

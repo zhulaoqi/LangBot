@@ -1,7 +1,6 @@
 name: Plugins / LocalAgent tests
 
 on:
-  # PRs exercise this consumer via plugins-runner-tests.yml; keep isolated manual repro.
   workflow_dispatch:
 
 permissions:

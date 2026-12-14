@@ -1,6 +1,13 @@
 name: Scheduled Tasks E2E and Soak
 
 on:
+  workflow_dispatch:
+    inputs:
+      soak_seconds:
+        description: Sustained scheduler soak duration in seconds (at least 30)
+        type: string
+        default: '300'
+        required: true
   workflow_call:
     inputs:
       frontend_covers_schedules:
@@ -11,35 +18,6 @@ on:
         description: Sustained scheduler soak duration in seconds (at least 30)
         type: string
         default: '120'
-  workflow_dispatch:
-    inputs:
-      soak_seconds:
-        description: Sustained scheduler soak duration in seconds (at least 30)
-        type: string
-        default: '300'
-        required: true
-  pull_request:
-    paths:
-      - 'src/langbot/pkg/schedule/**'
-      - 'src/langbot/pkg/persistence/repositories/schedule.py'
-      - 'src/langbot/pkg/entity/persistence/schedule.py'
-      - 'src/langbot/pkg/persistence/alembic/versions/0063_scheduled_tasks.py'
-      - 'src/langbot/pkg/api/http/service/schedule*.py'
-      - 'src/langbot/pkg/api/http/service/workflow.py'
-      - 'src/langbot/pkg/api/http/controller/groups/schedules.py'
-      - 'src/langbot/pkg/agent/schedule_*.py'
-      - 'src/langbot/pkg/platform/schedule_*.py'
-      - 'src/langbot/pkg/box/schedule_executor.py'
-      - 'src/langbot/pkg/plugin/schedule_executor.py'
-      - 'src/langbot/pkg/workflow/schedule_executor.py'
-      - 'tests/unit_tests/schedule/**'
-      - 'tests/unit_tests/persistence/test_schedule_repository.py'
-      - 'sdk/src/langbot_plugin/api/proxies/scheduled_tasks.py'
-      - 'sdk/tests/api/test_scheduled_tasks.py'
-      - 'tests/e2e/test_scheduled_tasks_*.py'
-      - 'web/src/app/home/schedules/**'
-      - 'web/tests/e2e/schedules.spec.ts'
-      - '.github/workflows/scheduled-tasks-e2e-soak.yml'
 
 permissions:
   contents: read

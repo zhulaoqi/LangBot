@@ -1,10 +1,6 @@
 name: Core Smoke
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [master, develop]
   workflow_dispatch:
     inputs:
       lbctl_ref:

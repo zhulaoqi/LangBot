@@ -3,22 +3,6 @@ name: SDK / Tests
 # The standalone SDK keeps its independent environment; Core consumers use the
 # locked in-tree SDK in the Core workflows.
 on:
-  pull_request:
-    paths:
-      - 'sdk/**'
-      - 'plugins/Runner/codex-agent/**'
-      - 'plugins/Runner/acp-agent-runner/**'
-      - 'plugins/Runner/claude-code-agent/**'
-      - 'plugins/Runner/tests/test_*_local_outputs.py'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - 'scripts/build/generate_plugin_workspace_api.py'
-      - 'scripts/build/check_sdk_release_pin.py'
-      - 'Dockerfile'
-      - 'packaging/**'
-      - '.github/workflows/**'
-      - '.github/actions/**'
-      - 'scripts/classify_test_changes.py'
   workflow_dispatch:
   workflow_call:
     inputs:

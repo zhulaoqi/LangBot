@@ -7,8 +7,6 @@ on:
         description: 'Existing release tag to publish (for example v4.10.11)'
         required: true
         type: string
-  release:
-    types: [published]
 
 jobs:
   build-and-publish:

@@ -1,9 +1,6 @@
 name: Sync landing docs from LangBot
 
 on:
-  push:
-    branches: [master]
-    paths: ['docs/**', '.github/workflows/sync-landing-submodule.yml']
   workflow_dispatch:
 
 permissions:

@@ -1,9 +1,6 @@
 name: Daily Endurance
 
 on:
-  schedule:
-    # 03:23 Asia/Shanghai; GitHub schedules use UTC and may start late.
-    - cron: '23 19 * * *'
   workflow_dispatch:
     inputs:
       validation_scope:

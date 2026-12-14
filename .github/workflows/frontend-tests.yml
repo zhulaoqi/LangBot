@@ -1,12 +1,6 @@
 name: Frontend Tests
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'web/**'
-      - '.github/workflows/frontend-tests.yml'
-      - '.github/workflows/lint.yml'
   workflow_dispatch:
   workflow_call:
 

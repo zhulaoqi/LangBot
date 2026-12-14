@@ -1,16 +1,6 @@
 name: SDK / Box Docker Acceptance
 
 on:
-  pull_request:
-    paths:
-      - 'sdk/src/langbot_plugin/box/**'
-      - 'sdk/src/langbot_plugin/runtime/io/**'
-      - 'sdk/tests/e2e/**'
-      - 'sdk/pyproject.toml'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - 'Dockerfile'
-      - '.github/workflows/sdk-box-docker.yml'
   workflow_dispatch:
   workflow_call:
 

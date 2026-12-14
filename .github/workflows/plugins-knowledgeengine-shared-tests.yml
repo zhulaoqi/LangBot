@@ -1,28 +1,6 @@
 name: Plugins / KnowledgeEngine shared SDK verification
 
 on:
-  pull_request:
-    paths:
-      - "sdk/**"
-      - "src/langbot/pkg/api/application/**"
-      - "src/langbot/pkg/core/stages/**"
-      - "src/langbot/pkg/entity/**"
-      - "src/langbot/pkg/plugin/**"
-      - "src/langbot/pkg/workspace/**"
-      - "scripts/build/generate_plugin_workspace_api.py"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "src/langbot/pkg/rag/**"
-      - "src/langbot/pkg/vector/**"
-      - ".github/workflows/plugins-langrag-tests.yml"
-      - "plugins/pytest.ini"
-      - 'plugins/KnowledgeEngine/**'
-      # Community-maintained connectors stay in the repo but are not covered by
-      # official tests or certification, so their changes do not trigger this job.
-      - '!plugins/KnowledgeEngine/DifyDatasetsConnector/**'
-      - '!plugins/KnowledgeEngine/FastGPTConnector/**'
-      - '!plugins/KnowledgeEngine/RAGFlowConnector/**'
-      - '.github/workflows/plugins-knowledgeengine-shared-tests.yml'
   workflow_dispatch:
   workflow_call:
 

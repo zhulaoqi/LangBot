@@ -12,12 +12,6 @@ name: Build Dev Image
 # `immutable_tag` checked (the default). Every run records the pushed index
 # digest in the job summary.
 on:
-  push:
-    branches:
-      - master
-    paths-ignore:
-      - "plugins/**"
-      - ".github/workflows/plugins-*.yml"
   workflow_dispatch:
     inputs:
       immutable_tag:

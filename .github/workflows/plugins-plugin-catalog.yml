@@ -1,8 +1,6 @@
 name: Plugins / Plugin catalog
 
 on:
-  pull_request:
-    paths: ["plugins/**", ".github/workflows/plugins-*.yml"]
   workflow_dispatch:
   workflow_call:
 

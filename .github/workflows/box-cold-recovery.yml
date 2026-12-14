@@ -1,25 +1,7 @@
 name: Box cold workspace recovery
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/box-cold-recovery.yml'
-      - 'sdk/src/langbot_plugin/box/**'
-      - 'src/langbot/pkg/box/assistant.py'
-      - 'src/langbot/pkg/box/connector.py'
-      - 'src/langbot/pkg/box/checkpoints.py'
-      - 'sdk/tests/box/test_juicefs_workspace.py'
-      - 'tests/unit_tests/box/test_juicefs_workspace.py'
-      - 'sdk/tests/e2e/test_juicefs_workspace_live.py'
-      - 'sdk/tests/box/test_runtime.py'
-      - 'sdk/tests/box/test_durable_workspace.py'
-      - 'tools/verify_junit.py'
-      - 'scripts/probes/box_lazy_workspace.py'
-      - 'scripts/probes/box_workspace_fixture.py'
-      - 'dev-docs/review/box-lazy-workspace-probe.md'
   workflow_dispatch:
-  schedule:
-    - cron: '23 2 * * 2'
 
 permissions:
   contents: read
