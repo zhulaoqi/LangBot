@@ -1677,6 +1677,12 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
             args.update(model.model_entity.extra_args)
         args.update(extra_args)
         args.pop('reasoning_config', None)
+        if not isinstance(args.get('messages'), list) or not args['messages']:
+            raise errors.RequesterError(
+                t('Invalid request parameters'),
+                code='invalid_request',
+                retryable=False,
+            )
 
         reasoning_args = self._build_reasoning_args(model)
         if reasoning_args:

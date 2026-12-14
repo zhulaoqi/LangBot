@@ -16,6 +16,7 @@ import httpx
 
 from langbot.pkg.provider.modelmgr.requesters import litellmchat
 from langbot.pkg.provider.modelmgr import errors
+from langbot_plugin.api.entities.builtin.provider import message as provider_message
 
 
 class MockRuntimeModel:
@@ -80,7 +81,11 @@ async def test_closing_consumer_closes_provider_http_stream():
             closed.set()
 
     with patch.object(litellmchat, 'acompletion', new=AsyncMock(side_effect=lambda **kw: provider())):
-        output = requester.invoke_llm_stream(query=None, model=MockRuntimeModel(), messages=[])
+        output = requester.invoke_llm_stream(
+            query=None,
+            model=MockRuntimeModel(),
+            messages=[provider_message.Message(role='user', content='Hi')],
+        )
         assert (await anext(output)).content == 'first'
         await output.aclose()
     assert closed.is_set()
@@ -140,6 +145,19 @@ async def test_completion_logs_request_parameters_without_credentials():
     assert 'secret-key' not in log_message
     assert '"api_key"' not in log_message
     assert '"client"' not in log_message
+
+
+@pytest.mark.asyncio
+async def test_build_completion_args_rejects_empty_messages():
+    app = Mock()
+    app.tool_mgr.generate_tools_for_openai = AsyncMock(return_value=None)
+    requester = litellmchat.LiteLLMRequester(ap=app, config={'custom_llm_provider': 'openai'})
+
+    with pytest.raises(errors.RequesterError) as exc_info:
+        await requester._build_completion_args(MockRuntimeModel('deepseek-v4-flash'), [], [], {}, stream=True)
+
+    assert exc_info.value.code == 'invalid_request'
+    assert exc_info.value.retryable is False
 
 
 class TestStreamEOFWithoutFinish:
@@ -441,7 +459,13 @@ class TestInvokeLLMStreamUsage:
 
         with patch.object(litellmchat, 'acompletion', new=AsyncMock(side_effect=lambda **kw: provider_stream())):
             received = []
-            async for chunk in requester.invoke_llm_stream(query=None, model=model, messages=[], remove_think=True):
+            messages = [provider_message.Message(role='user', content='Hi')]
+            async for chunk in requester.invoke_llm_stream(
+                query=None,
+                model=model,
+                messages=messages,
+                remove_think=True,
+            ):
                 if chunk.content:
                     received.append(chunk.content)
                     assert received == consumed

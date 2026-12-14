@@ -32,6 +32,7 @@ from .config_resolver import RunnerConfigResolver
 from .resource_policy import ResourcePolicyProjector
 from .platform_tools import resolve_agent_platform_tool_names
 from . import events as runner_events
+from ...pipeline.command_text import command_text_from_chain
 from ...pipeline.pool import get_query_execution_context
 from ...provider.tools.toolmgr import TOOL_SOURCE_REFS_QUERY_KEY
 from . import input_media
@@ -479,6 +480,11 @@ class QueryEntryAdapter:
 
         if text_parts:
             text = ''.join(text_parts)
+        if not contents and not text:
+            fallback_text = command_text_from_chain(getattr(query, 'message_chain', None))
+            if fallback_text:
+                text = fallback_text
+                contents = [{'type': 'text', 'text': fallback_text}]
 
         input_data: dict[str, typing.Any] = {
             'text': text,
