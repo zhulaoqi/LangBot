@@ -99,15 +99,6 @@ services:
     networks:
       - langbot_network
 
-  langbot-doc:
-    image: langbot-doc:latest
-    container_name: langbot-doc
-    restart: on-failure
-    ports:
-      - 8088:8080
-    networks:
-      - langbot_network
-
   langbot:
     image: rockchin/langbot:latest
     container_name: langbot
@@ -116,7 +107,6 @@ services:
     restart: on-failure
     environment:
       - TZ=Asia/Shanghai
-      - DOCS__UPSTREAM=http://langbot-doc:8080
       # Optional. Leave unset on both OSS services, or match plugin Runtime.
       - LANGBOT_PLUGIN_RUNTIME_CONTROL_TOKEN=${LANGBOT_PLUGIN_RUNTIME_CONTROL_TOKEN:-}
       # When set, this must match langbot_box. If both ends leave it unset,
