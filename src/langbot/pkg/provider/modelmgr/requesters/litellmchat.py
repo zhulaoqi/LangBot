@@ -1586,6 +1586,14 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         # operations, but chat needs its own adapter to preserve cache markers.
         chat_provider = 'openrouter' if self._uses_openrouter_protocol() else self._get_custom_llm_provider()
         self._adapt_messages_for_provider(req_messages, chat_provider)
+        if not req_messages:
+            request_logger = getattr(self.ap, 'logger', None)
+            if request_logger is not None:
+                request_logger.warning(
+                    'Model request messages are empty model=%s incoming=%s',
+                    getattr(model.model_entity, 'name', '-'),
+                    0 if messages is None else len(messages),
+                )
         model_name = self._build_litellm_model_name(model.model_entity.name, chat_provider)
         api_key = model.provider.token_mgr.get_token()
 

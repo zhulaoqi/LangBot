@@ -7,6 +7,7 @@ Protocol v1 architecture without exposing Query internals to runners.
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
 import typing
 
@@ -32,10 +33,13 @@ from .config_resolver import RunnerConfigResolver
 from .resource_policy import ResourcePolicyProjector
 from .platform_tools import resolve_agent_platform_tool_names
 from . import events as runner_events
+from ...pipeline.command_text import command_text_from_chain
 from ...pipeline.pool import get_query_execution_context
 from ...provider.tools.toolmgr import TOOL_SOURCE_REFS_QUERY_KEY
 from . import input_media
 from ...persistence.session_summary_contract import conversation_scope
+
+logger = logging.getLogger(__name__)
 
 
 class QueryEntryAdapter:
@@ -479,6 +483,25 @@ class QueryEntryAdapter:
 
         if text_parts:
             text = ''.join(text_parts)
+        if not contents and not text:
+            variables = getattr(query, 'variables', None)
+            preprocessed_text = variables.get('user_message_text') if isinstance(variables, dict) else None
+            if isinstance(preprocessed_text, str) and preprocessed_text.strip():
+                fallback_text = preprocessed_text
+                source = 'user_message_text'
+            else:
+                fallback_text = command_text_from_chain(getattr(query, 'message_chain', None))
+                source = 'message_chain'
+            if fallback_text:
+                text = fallback_text
+                contents = [{'type': 'text', 'text': fallback_text}]
+                logger.warning(
+                    'Recovered dropped user text before the model request source=%s length=%s',
+                    source,
+                    len(fallback_text),
+                )
+            else:
+                logger.warning('User text is empty after input assembly; the model request has no message')
 
         input_data: dict[str, typing.Any] = {
             'text': text,

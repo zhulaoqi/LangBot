@@ -333,6 +333,29 @@ def test_context_builder_renders_message_chain_without_preprocessing():
     assert input_data.attachments[0].content is None
 
 
+def test_context_builder_falls_back_to_component_text_for_unknown_platform_component():
+    query = make_query()
+    query.user_message = None
+    query.message_chain = [types.SimpleNamespace(text='你好')]
+
+    input_data = QueryEntryAdapter._build_input(query)
+
+    assert input_data.text == '你好'
+    assert [content.text for content in input_data.contents] == ['你好']
+
+
+def test_context_builder_falls_back_to_preprocessed_text_when_working_chain_is_empty():
+    query = make_query()
+    query.user_message = provider_message.Message(role='user', content=[])
+    query.message_chain = platform_message.MessageChain([])
+    query.variables['user_message_text'] = '你好'
+
+    input_data = QueryEntryAdapter._build_input(query)
+
+    assert input_data.text == '你好'
+    assert [content.text for content in input_data.contents] == ['你好']
+
+
 def test_context_builder_keeps_repeated_platform_media():
     query = make_query()
     png, _, _, _ = make_artifact_media('orchestrator-repeated')
