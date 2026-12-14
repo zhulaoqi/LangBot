@@ -44,6 +44,10 @@ import {
   PluginInstallTaskProvider,
   PluginInstallProgressDialog,
 } from '@/app/home/plugins/components/plugin-install-task';
+import {
+  PluginTombstoneBanner,
+  PluginTombstoneProvider,
+} from '@/app/home/plugins/components/plugin-tombstone';
 import { cn } from '@/lib/utils';
 import { setDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
@@ -210,7 +214,9 @@ export default function HomeLayout({
   return (
     <SidebarDataProvider>
       <PluginInstallTaskProvider>
-        <HomeLayoutInner>{children}</HomeLayoutInner>
+        <PluginTombstoneProvider>
+          <HomeLayoutInner>{children}</HomeLayoutInner>
+        </PluginTombstoneProvider>
         <PluginInstallProgressDialog />
       </PluginInstallTaskProvider>
     </SidebarDataProvider>
@@ -226,10 +232,20 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
   const { detailEntityName } = useSidebarData();
   const location = useLocation();
   const pathname = location.pathname;
+  const pluginPage =
+    pathname === '/home/plugin-pages' ||
+    pathname.startsWith('/home/plugin-pages/');
   // A canvas takes the whole surface; its controls go to the top bar.
   const canvas =
     pathname === '/home/workflows' &&
     new URLSearchParams(location.search).has('id');
+  // The installed-plugins list shows the same notice with restore actions.
+  const showTombstoneBanner =
+    !canvas &&
+    !(
+      pathname === '/home/extensions' &&
+      !new URLSearchParams(location.search).has('id')
+    );
   const [pageHeader, setPageHeader] = useState<HTMLElement | null>(null);
   const { t } = useTranslation();
 
@@ -365,13 +381,24 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
           <div
             className={cn(
               'mx-auto h-full w-full min-w-0',
-              !canvas && HOME_CONTENT_MAX_WIDTH,
+              !canvas && !pluginPage && HOME_CONTENT_MAX_WIDTH,
             )}
           >
             {/* Keep the shell (sidebar/header) visible while a lazily loaded
                 page chunk is still downloading. */}
             <PageHeaderContext.Provider value={pageHeader}>
-              <Suspense fallback={<ContentLoading />}>{mainContent}</Suspense>
+              {/* Same tree either way so toggling the banner never remounts
+                  the page. */}
+              <div className="flex h-full min-h-0 flex-col">
+                {showTombstoneBanner && (
+                  <PluginTombstoneBanner className="mb-4 shrink-0" />
+                )}
+                <div className="min-h-0 flex-1">
+                  <Suspense fallback={<ContentLoading />}>
+                    {mainContent}
+                  </Suspense>
+                </div>
+              </div>
             </PageHeaderContext.Provider>
           </div>
         </main>

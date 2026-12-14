@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import contextlib
 import base64
 import hashlib
 import mimetypes
@@ -39,6 +40,7 @@ class RunBoxBinding:
     import_scopes: set[str] = field(default_factory=set)
     closing: bool = False
     timed_out_reset: bool = False
+    needs_file_cleanup: bool = True
 
     def __post_init__(self):
         if self.outputs is None:
@@ -200,6 +202,30 @@ async def exported_message(ap, query, file_ids: list[str], *, consume: bool = Fa
 ASSISTANT_WORKSPACE = 'assistant'
 
 
+async def acquire_run_session(box, context, query, spec, backend):
+    """Register the same run both on initial acquisition and after a command timeout."""
+    agent_turn = getattr(query, '_agent_box_turn', None)
+    if agent_turn is not None:
+        return await agent_turn.acquire(box, context, query, spec)
+    turn = getattr(query, '_managed_box_turn', None)
+    async with turn.lock if turn else contextlib.nullcontext():
+        if getattr(query, '_run_files_closing', False) or (turn and turn.closed):
+            raise BoxValidationError(t('Run file access has ended.'))
+        if turn:
+            spec['managed_turn_id'] = turn.id
+        result = await box.create_session(
+            context,
+            spec,
+            selected_backend=backend,
+            selected_e2b_config=getattr(query, '_sandbox_e2b_config', None),
+            selected_limits=getattr(query, '_sandbox_limits', None),
+            query=query,
+        )
+        if turn and result.get('managed_turn_tracked'):
+            turn.track(result['session_id'], result['session_generation'])
+    return result
+
+
 class RunnerBoxService:
     def __init__(self, box):
         self.box = box
@@ -217,7 +243,18 @@ class RunnerBoxService:
             'reason': status.get('connector_error'),
         }
 
-    async def sessions(self, context):
+    async def sessions(self, context, query=None, *, installation_uuid=None):
+        agent_turn = getattr(query, '_agent_box_turn', None)
+        if agent_turn is not None:
+            agent_turn.authorize(context, installation_uuid)
+            if not agent_turn.receipt:
+                return []
+            return [
+                item
+                for item in await self._all_sessions(context)
+                if item.get('durable_workspace') == agent_turn.name
+                and (item['session_id'], item.get('session_generation')) == agent_turn.receipt
+            ]
         # Do not hide connection failures behind an empty list.
         return [item for item in await self._all_sessions(context) if not item.get('durable_workspace')]
 
@@ -237,11 +274,15 @@ class RunnerBoxService:
             object.__setattr__(query, '_sandbox_e2b_config', selection['e2b'])
             object.__setattr__(query, '_sandbox_limits', selection.get('limits', {}))
 
-    async def acquire(self, context, data, query=None):
+    async def acquire(self, context, data, query=None, *, installation_uuid=None):
         await self._pin_selection(context, query)
         request = BoxAcquireRequest.model_validate(data)
         key = request.reuse_key
-        if self.box.managed_admission_required:
+        agent_turn = getattr(query, '_agent_box_turn', None)
+        if agent_turn is not None:
+            agent_turn.authorize(context, installation_uuid)
+            session_id = agent_turn.name
+        elif self.box.managed_admission_required:
             if key != 'global':
                 raise BoxValidationError('This deployment requires the global Box reuse key')
             session_id = 'global'
@@ -256,21 +297,20 @@ class RunnerBoxService:
             raise BoxValidationError('Only the Box image can be specified; resource limits are Host-owned')
         spec = {'session_id': session_id, **request.options}
         backend = getattr(query, '_sandbox_backend', None) if query is not None else None
-        result = await self.box.create_session(
-            context,
-            spec,
-            selected_backend=backend,
-            selected_e2b_config=getattr(query, '_sandbox_e2b_config', None) if query is not None else None,
-            selected_limits=getattr(query, '_sandbox_limits', None) if query is not None else None,
-            query=query,
-        )
+        result = await acquire_run_session(self.box, context, query, spec, backend)
         return self.public_session(result)
 
-    async def bind(self, context, query, run_id, box_id, *, durable=None):
+    async def bind(self, context, query, run_id, box_id, *, durable=None, installation_uuid=None):
         # A durable workspace belongs to its owner alone: nothing else can name it.
         if getattr(query, '_run_files_closing', False):
             raise BoxValidationError(t('Run file access has ended.'))
         await self._pin_selection(context, query)
+        agent_turn = getattr(query, '_agent_box_turn', None)
+        if agent_turn is not None:
+            agent_turn.authorize(context, installation_uuid)
+            if run_id != agent_turn.run_id or not agent_turn.receipt or agent_turn.receipt[0] != box_id:
+                raise BoxValidationError(t('Box not found in the current Workspace'))
+            durable = agent_turn.name
         current = getattr(query, '_box_binding', None)
         if current is not None:
             binding_for(query)
@@ -289,18 +329,12 @@ class RunnerBoxService:
             None,
         )
         if item is None:
-            raise BoxValidationError('Box not found in the current Workspace')
+            raise BoxValidationError(t('Box not found in the current Workspace'))
         if self.box.managed_admission_required and box_id != 'global':
             raise BoxValidationError('This deployment requires the global Box reuse key')
         backend = getattr(query, '_sandbox_backend', None)
         if backend is not None and item.get('backend_name') != backend:
             raise BoxValidationError('Box does not match the task sandbox backend')
-        current = getattr(query, '_box_binding', None)
-        if current is not None:
-            binding_for(query)
-            if current.run_id != run_id or current.session_id != box_id:
-                raise BoxValidationError('A run cannot change its Box after binding')
-            return self.binding_info(current)
         fields = ('image', 'network', 'cpus', 'memory_mb', 'pids_limit', 'read_only_rootfs', 'persistent')
         spec = {key: item[key] for key in fields if key in item}
         if backend is not None:
@@ -323,12 +357,31 @@ class RunnerBoxService:
             raise BoxValidationError(
                 'Box Runtime does not expose session generations; upgrade Core and Box Runtime together'
             )
+        if agent_turn is not None:
+            if agent_turn.receipt != (box_id, generation):
+                raise BoxValidationError(t('The Agent workspace session has been replaced'))
+            spec.update(
+                durable_workspace=agent_turn.name,
+                durable_turn_id=agent_turn.id,
+                workspace_quota_mb=agent_turn.quota_mb,
+            )
+        turn = getattr(query, '_managed_box_turn', None)
+        managed = bool(turn and item.get('managed_turn_supported') and not durable)
+        if managed:
+            await turn.bind(self.box.client, run_id, box_id, generation)
+        current = getattr(query, '_box_binding', None)
+        if current is not None:
+            binding_for(query)
+            if current.run_id != run_id or current.session_id != box_id:
+                raise BoxValidationError('A run cannot change its Box after binding')
+            return self.binding_info(current)
         binding = RunBoxBinding(
             run_id,
             box_id,
             spec,
             run_id,
             session_generation=generation,
+            needs_file_cleanup=not managed,
             outputs=outputs_for(query, run_id=run_id, create=True),
         )
         object.__setattr__(query, '_box_binding', binding)

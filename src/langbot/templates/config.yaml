@@ -323,6 +323,10 @@ storage:
         # worker threads so an S3 slowdown cannot saturate the process.
         max_concurrency: 16
 plugin:
+    tombstone:
+        enabled: false
+        idle_days: 3
+        dry_run: true
     github_mirror:
         enabled: true
         probe_timeout: 5
@@ -478,6 +482,12 @@ box:
     # 'host' runs commands directly as the Box Runtime user without sandbox
     # isolation. It is never auto-selected and is only for trusted local
     # development. Can be written via BOX__BACKEND.
+    # Self-hosted private bot conversations routed to an Agent only.
+    # Idle retention is per conversation. Set retention_days to zero to keep files.
+    agent_workspaces:
+        enabled: false
+        max_directories: 32
+        retention_days: 30
     backend: 'local'  # 'local' (Docker/nsjail), 'docker', 'nsjail', 'e2b', or explicit unsafe 'host'.
     runtime:
         # LANGBOT_BOX_CONTROL_TOKEN is optional for OSS external WebSocket
@@ -500,6 +510,9 @@ box:
         # Runtime-owned immutable package cache; active session mounts stay pinned.
         max_artifact_cache_bytes: 268435456
         artifact_cache_ttl_sec: 300
+    # Managed E2B only. After the last Agent releases its turn, wait this many
+    # seconds before pausing. Set -1 for TTL only or 0 for immediate pause.
+    managed_turn_idle_sec: 2
     # Cloud v2 overrides these values through the instance config/environment.
     # OSS keeps admission disabled and preserves the existing multi-session
     # local behavior. These limits are Runtime-owned and cannot be relaxed by
@@ -536,6 +549,13 @@ box:
     # this many days, the hourly maintenance deletes those files. 0 keeps them.
     # Can be written via BOX__ASSISTANT_SANDBOX_RETENTION_DAYS.
     assistant_sandbox_retention_days: 30
+    # Enable private checkpoints and restore on first access after a placement hand-off.
+    assistant_workspace_checkpoints: false
+    # Storage for the self-hosted assistant's persistent workspace only.
+    # 'juicefs' requires a prepared Linux Docker or nsjail Box Runtime and no checkpoints.
+    # Mounts and credentials belong on the Runtime. Set BOX__WORKSPACE_STORAGE__PROVIDER to override.
+    workspace_storage:
+        provider: local  # 'local' or 'juicefs'
     local:
         profile: 'default'  # Network enabled by default. Use 'offline' to disable network by default.
         image: ''  # Custom local sandbox image. Leave empty to use the profile default.

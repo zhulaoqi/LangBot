@@ -44,6 +44,7 @@ from langbot_plugin.api.definition.components.manifest import ComponentManifest
 from langbot_plugin.api.definition.components.common.event_listener import EventListener
 from langbot_plugin.api.definition.components.tool.tool import Tool
 from langbot_plugin.api.definition.components.command.command import Command
+from langbot_plugin.api.entities.builtin.runner.session_controls import SessionControls
 from langbot_plugin.api.definition.components.knowledge_engine.engine import (
     KnowledgeEngine,
 )
@@ -1281,6 +1282,8 @@ class PluginManager:
     async def remove_plugin_installation(
         self,
         binding: InstallationBinding,
+        *,
+        tombstone: bool = False,
     ) -> dict[str, typing.Any]:
         """Remove exactly the active desired binding and revoke its worker."""
 
@@ -1288,18 +1291,25 @@ class PluginManager:
         lock = self._retain_installation_operation_lock(binding.installation_uuid)
         try:
             async with lock:
-                return await self._remove_plugin_installation_locked(binding)
+                return await self._remove_plugin_installation_locked(
+                    binding, tombstone=tombstone
+                )
         finally:
             self._forget_installation_operation_lock(binding.installation_uuid, lock)
 
     async def _remove_plugin_installation_locked(
         self,
         binding: InstallationBinding,
+        *,
+        tombstone: bool,
     ) -> dict[str, typing.Any]:
         async def remove() -> None:
             removed_binding = self.context.deactivate_installation_binding(binding)
             async with self._installation_lifecycle_semaphore():
-                await self._revoke_installation_runtime(removed_binding)
+                if tombstone:
+                    await self._remove_installation_runtime(removed_binding)
+                else:
+                    await self._revoke_installation_runtime(removed_binding)
             if (
                 self._active_binding_by_uuid.get(removed_binding.installation_uuid)
                 == removed_binding
@@ -1893,7 +1903,7 @@ class PluginManager:
         plugin_container.enabled = bool(container_data.get("enabled", True))
         plugin_container.priority = int(container_data.get("priority", 0))
         plugin_container.plugin_config = dict(container_data.get("plugin_config", {}))
-        self._normalize_component_owners(plugin_container)
+        self._prepare_components(plugin_container)
         if (
             plugin_container.status
             is not runtime_plugin_container.RuntimeContainerStatus.INITIALIZED
@@ -2287,6 +2297,15 @@ class PluginManager:
             finally:
                 self._active_worker_controllers.discard(controller)
                 close = getattr(controller, "close", None)
+                if (
+                    not self._is_closing()
+                    and worker.slots
+                    and not worker.draining
+                    and not isinstance(sys.exc_info()[1], asyncio.CancelledError)
+                ):
+                    self.ops_metrics.record_worker_exit(
+                        getattr(controller, "oom_killed", False)
+                    )
                 if close is not None:
                     with contextlib.suppress(Exception):
                         await close()
@@ -2359,6 +2378,15 @@ class PluginManager:
                 await controller.run(new_plugin_connection_callback)
             finally:
                 self._active_worker_controllers.discard(controller)
+                if (
+                    not self._is_closing()
+                    and runtime.enabled
+                    and self.context.is_current_installation_binding(binding)
+                    and not isinstance(sys.exc_info()[1], asyncio.CancelledError)
+                ):
+                    self.ops_metrics.record_worker_exit(
+                        getattr(controller, "oom_killed", False)
+                    )
         except asyncio.CancelledError:
             logger.info(
                 "plugin installation worker cancelled: %s",
@@ -2367,6 +2395,36 @@ class PluginManager:
             raise
         finally:
             self._revoke_registration_capability(capability)
+
+    async def _remove_installation_runtime(self, binding: InstallationBinding) -> None:
+        runtime = self._installations.get(binding)
+        await self._revoke_installation_runtime(binding)
+        if runtime is None:
+            return
+        environment = runtime.dependency_environment
+        retired = None
+        if (
+            environment is not None
+            and not any(
+                current != binding
+                and current.artifact_digest == binding.artifact_digest
+                for current in self._active_binding_by_uuid.values()
+            )
+            and environment.root_path.is_dir()
+        ):
+            retired = environment.root_path.with_name(f".retired-{uuid.uuid4().hex}")
+            environment.root_path.rename(retired)
+
+        def clean():
+            for path in (runtime.paths.jail_root_path, runtime.paths.tmp_path):
+                if path.exists():
+                    shutil.rmtree(path)
+            if retired is not None:
+                for directory, _, _ in os.walk(retired):
+                    os.chmod(directory, 0o700)
+                shutil.rmtree(retired)
+
+        await self._run_artifact_store_operation(clean)
 
     async def _revoke_installation_runtime(
         self,
@@ -2863,7 +2921,6 @@ class PluginManager:
         plugin_container = runtime_plugin_container.PluginContainer.from_dict(
             container_data
         )
-        self._normalize_component_owners(plugin_container)
         plugin_author = str(plugin_container.manifest.metadata.author or "").strip()
         plugin_name = str(plugin_container.manifest.metadata.name or "").strip()
         if not plugin_author or not plugin_name:
@@ -2877,6 +2934,7 @@ class PluginManager:
                 raise ValueError(
                     "Debug plugin registration cannot use an installed-plugin capability"
                 )
+            self._prepare_components(plugin_container)
         else:
             registration = self._consume_registration_capability(
                 registration_capability or "",
@@ -2889,6 +2947,7 @@ class PluginManager:
             plugin_author = registration.plugin_author
             plugin_name = registration.plugin_name
             installation_binding = registration.binding
+            self._prepare_components(plugin_container)
             if registration.shared_pool_digest is not None:
                 worker = self._shared_workers.get(registration.shared_pool_digest)
                 if (
@@ -3054,7 +3113,7 @@ class PluginManager:
             refreshed = runtime_plugin_container.PluginContainer.from_dict(
                 plugin_container_data
             )
-            self._normalize_component_owners(refreshed)
+            self._prepare_components(refreshed)
             refreshed_author = str(refreshed.manifest.metadata.author or "").strip()
             refreshed_name = str(refreshed.manifest.metadata.name or "").strip()
             if (refreshed_author, refreshed_name) != (plugin_author, plugin_name):
@@ -3073,15 +3132,37 @@ class PluginManager:
             raise
 
     @staticmethod
-    def _normalize_component_owners(
+    def _prepare_components(
         plugin_container: runtime_plugin_container.PluginContainer,
     ) -> None:
         plugin_id = (
             f"{plugin_container.manifest.metadata.author}/"
             f"{plugin_container.manifest.metadata.name}"
         )
+        # Validate the full set before publishing any handler. A Command taking
+        # /sessions would leave /resume without a page in the Runner's state.
+        commands: set[tuple[str | None, str]] = set()
+        runners = []
         for component in plugin_container.components:
-            component.manifest.owner = plugin_id
+            manifest = component.manifest
+            manifest.owner = plugin_id
+            if manifest.kind == Command.__kind__:
+                spec = manifest.spec if isinstance(manifest.spec, dict) else {}
+                if "runner" not in spec or isinstance(spec["runner"], str):
+                    commands.add((spec.get("runner"), manifest.metadata.name))
+            elif manifest.kind == "Runner" and "session_controls" in manifest.spec:
+                runners.append(manifest)
+
+        for manifest in runners:
+            runner = manifest.metadata.name
+            controls = SessionControls.model_validate(manifest.spec["session_controls"])
+            for name in controls.commands:
+                # Unscoped Commands apply to every Runner in the plugin.
+                if (runner, name) in commands or (None, name) in commands:
+                    raise ValueError(
+                        f"Plugin {plugin_id} Runner {runner} declares /{name} both "
+                        "as a Command and in session_controls. Remove one declaration."
+                    )
 
     async def remove_plugin_container(
         self,

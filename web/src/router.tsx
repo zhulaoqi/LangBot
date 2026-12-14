@@ -12,6 +12,7 @@ import RegisterPage from '@/app/register/page';
 import ResetPasswordPage from '@/app/reset-password/page';
 import SpaceCallbackPage from '@/app/auth/space/callback/page';
 import FeishuCallbackPage from '@/app/auth/feishu/callback/page';
+import DesktopLauncherPage from '@/app/auth/launcher/page';
 import ErrorPage from '@/components/ErrorPage';
 import BackendUnavailablePage from '@/components/BackendUnavailablePage';
 import RootLayout from '@/app/RootLayout';
@@ -103,6 +104,10 @@ export const router = createBrowserRouter([
       {
         path: '/auth/feishu/callback',
         element: <FeishuCallbackPage />,
+      },
+      {
+        path: '/auth/launcher',
+        element: <DesktopLauncherPage />,
       },
       {
         path: '/home',
