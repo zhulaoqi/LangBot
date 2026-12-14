@@ -1409,6 +1409,16 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         metadata = error_metadata(e)
         status = metadata['status_code']
         upstream_code, upstream_text = self._upstream_error_details(e)
+        request_logger = getattr(self.ap, 'logger', None)
+        if request_logger is not None:
+            detail = ' '.join((upstream_text or '').split())
+            detail = re.sub(r'(?i)(bearer\s+|api[_ -]?key["\s:=]+)(\S+)', r'\1[REDACTED]', detail)
+            request_logger.warning(
+                'Model provider request failed status=%s code=%s detail=%s',
+                '-' if status is None else status,
+                upstream_code or '-',
+                detail[:500],
+            )
         if self._is_quota_error(status, upstream_code, upstream_text):
             raise errors.RequesterError(
                 t('Insufficient balance or quota for this model. Please top up and try again.'),
