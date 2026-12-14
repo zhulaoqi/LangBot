@@ -63,20 +63,29 @@ def _normalized_lines(data: bytes):
 
 
 def _normalize_openai_sse_error(line: bytes) -> bytes:
-    """Convert flat ``error: true`` SSE payloads to OpenAI's error object."""
+    """Convert scalar SSE errors to OpenAI's structured error object."""
     stripped = line.lstrip()
     if not stripped.startswith(b'data:'):
         return line
     payload = stripped[5:].strip()
-    if b'"error"' not in payload or b'"message"' not in payload:
+    if b'"error"' not in payload:
         return line
     try:
         data = json.loads(payload)
     except (TypeError, ValueError):
         return line
-    if not isinstance(data, dict) or data.get('error') is not True or not isinstance(data.get('message'), str):
+    if not isinstance(data, dict) or not data.get('error') or isinstance(data.get('error'), dict):
         return line
-    error = {'message': data['message']}
+    raw_error = data['error']
+    message = next(
+        (
+            candidate
+            for candidate in (data.get('message'), data.get('msg'), data.get('detail'), raw_error)
+            if isinstance(candidate, str) and candidate
+        ),
+        'Provider returned a streaming error',
+    )
+    error = {'message': message}
     for key in ('code', 'type', 'param'):
         if data.get(key) is not None:
             error[key] = data[key]
