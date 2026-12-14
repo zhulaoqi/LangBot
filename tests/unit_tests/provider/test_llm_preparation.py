@@ -99,6 +99,47 @@ async def test_real_http_reuses_socket_with_rotating_key_and_timeout(monkeypatch
 
 
 @pytest.mark.asyncio
+async def test_openai_compatible_sse_error_preserves_invalid_argument(monkeypatch):
+    monkeypatch.setenv('NO_PROXY', '127.0.0.1,localhost')
+
+    async def handle(_request):
+        error = {
+            'code': 'INVALID_ARGUMENT',
+            'error': True,
+            'message': 'Unknown model: deepseek-v4-pro',
+        }
+        return web.Response(text=f'data: {json.dumps(error)}\n\n', content_type='text/event-stream')
+
+    app = web.Application()
+    app.router.add_post('/v1/chat/completions', handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, '127.0.0.1', 0)
+    await site.start()
+    port = site._server.sockets[0].getsockname()[1]
+    adapter = LiteLLMRequester(
+        Mock(),
+        {
+            'custom_llm_provider': 'openai',
+            'base_url': f'http://127.0.0.1:{port}/v1',
+        },
+    )
+    await adapter.initialize()
+    model = _runtime_model(adapter, name='deepseek-v4-pro')
+    model.provider.token_mgr.get_token = Mock(return_value='test')
+    try:
+        stream = adapter.invoke_llm_stream(None, model, [Message(role='user', content='Hi')])
+        with pytest.raises(RequesterError) as exc_info:
+            await anext(stream)
+        assert exc_info.value.code == 'bad_request'
+        assert exc_info.value.retryable is False
+        assert '[INVALID_ARGUMENT]' in str(exc_info.value)
+    finally:
+        await adapter.aclose()
+        await runner.cleanup()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('cancel', [False, True])
 async def test_stream_holds_pool_lease_until_consumer_close(cancel):
     adapter = _requester('openai')

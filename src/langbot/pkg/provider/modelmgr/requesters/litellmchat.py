@@ -1329,6 +1329,10 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         re.IGNORECASE,
     )
     _SAFE_ERROR_CODE = re.compile(r'^[A-Za-z0-9_.-]{1,64}$')
+    _BAD_REQUEST_ERROR_CODES = frozenset({'invalid_argument'})
+    _SENSITIVE_DIAGNOSTIC = re.compile(
+        r'(?i)(?:bearer\s+|api[_ -]?key["\s:=]+|token["\s:=]+)([^\s,;"\']+)'
+    )
 
     @staticmethod
     def _upstream_error_details(e: Exception) -> tuple[str | None, str]:
@@ -1364,6 +1368,17 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
             texts.append(message if isinstance(message, str) else str(current))
             current = current.__cause__ or current.__context__
         return code, ' '.join(texts)
+
+    @classmethod
+    def _safe_upstream_diagnostic(cls, text: str) -> str:
+        """Bound and redact a provider diagnostic before writing operator logs."""
+        single_line = ' '.join((text or '').split())
+        single_line = re.sub(r'(?i)\b(?:https?|wss?)://\S+', '[URL]', single_line)
+        single_line = cls._SENSITIVE_DIAGNOSTIC.sub(
+            lambda match: match.group(0).replace(match.group(1), '[REDACTED]'),
+            single_line,
+        )
+        return single_line[:1000]
 
     @staticmethod
     def _response_json(response) -> dict | None:
@@ -1409,12 +1424,28 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         metadata = error_metadata(e)
         status = metadata['status_code']
         upstream_code, upstream_text = self._upstream_error_details(e)
+        diagnostic = self._safe_upstream_diagnostic(upstream_text)
+        logger = getattr(self.ap, 'logger', None)
+        if logger is not None and diagnostic:
+            logger.warning(
+                'Model provider request failed status=%s code=%s detail=%s',
+                status,
+                upstream_code or '-',
+                diagnostic,
+            )
         if self._is_quota_error(status, upstream_code, upstream_text):
             raise errors.RequesterError(
                 t('Insufficient balance or quota for this model. Please top up and try again.'),
                 code='quota_exceeded',
                 retryable=False,
                 **metadata,
+            ) from e
+        if upstream_code and upstream_code.lower() in self._BAD_REQUEST_ERROR_CODES:
+            raise errors.RequesterError(
+                f'{t("Invalid request parameters")} [{upstream_code}]',
+                code='bad_request',
+                retryable=False,
+                **{**metadata, 'status_code': 400},
             ) from e
         mappings = (
             (litellm.ContextWindowExceededError, 'context_length', t('Context length exceeded'), False),

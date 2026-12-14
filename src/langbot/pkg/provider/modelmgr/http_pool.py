@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 import asyncio
+import json
 import re
 
 import httpx
@@ -10,7 +11,7 @@ from .errors import RequesterError
 
 
 class _CompletedSSEStream(httpx.AsyncByteStream):
-    """Finish bounded HTTP framing before SDKs stop at the SSE DONE record."""
+    """Normalize compatible SSE errors and finish framing after SSE DONE."""
 
     _done = re.compile(rb'\ndata: ?\[DONE\]\r?\n\r?\n')
 
@@ -20,6 +21,7 @@ class _CompletedSSEStream(httpx.AsyncByteStream):
     async def __aiter__(self):
         iterator = self.stream.__aiter__()
         tail = b'\n'
+        pending = b''
         async for chunk in iterator:
             probe = tail + chunk
             if self._done.search(probe):
@@ -36,13 +38,52 @@ class _CompletedSSEStream(httpx.AsyncByteStream):
                                 break
                 except (TimeoutError, httpx.HTTPError):
                     pass
-                yield chunk
+                for line in _normalized_lines(pending + chunk):
+                    yield line
                 return
             tail = probe[-32:]
-            yield chunk
+            data = pending + chunk
+            lines = data.splitlines(keepends=True)
+            pending = b''
+            if lines and not lines[-1].endswith((b'\n', b'\r')):
+                pending = lines.pop()
+            for line in lines:
+                yield _normalize_openai_sse_error(line)
+        if pending:
+            yield _normalize_openai_sse_error(pending)
 
     async def aclose(self):
         await self.stream.aclose()
+
+
+def _normalized_lines(data: bytes):
+    """Yield normalized complete lines without retaining the terminal chunk."""
+    for line in data.splitlines(keepends=True):
+        yield _normalize_openai_sse_error(line)
+
+
+def _normalize_openai_sse_error(line: bytes) -> bytes:
+    """Convert flat ``error: true`` SSE payloads to OpenAI's error object."""
+    stripped = line.lstrip()
+    if not stripped.startswith(b'data:'):
+        return line
+    payload = stripped[5:].strip()
+    if b'"error"' not in payload or b'"message"' not in payload:
+        return line
+    try:
+        data = json.loads(payload)
+    except (TypeError, ValueError):
+        return line
+    if not isinstance(data, dict) or data.get('error') is not True or not isinstance(data.get('message'), str):
+        return line
+    error = {'message': data['message']}
+    for key in ('code', 'type', 'param'):
+        if data.get(key) is not None:
+            error[key] = data[key]
+    normalized = {**data, 'error': error}
+    prefix = line[: len(line) - len(stripped)] + b'data: '
+    ending = b'\r\n' if line.endswith(b'\r\n') else b'\n' if line.endswith(b'\n') else b''
+    return prefix + json.dumps(normalized, ensure_ascii=False, separators=(',', ':')).encode() + ending
 
 
 async def _finish_sse_body(response):
