@@ -114,6 +114,34 @@ class TestBuildLiteLLMModelName:
         assert result == 'anthropic/claude-3'
 
 
+@pytest.mark.asyncio
+async def test_completion_logs_request_parameters_without_credentials():
+    app = Mock()
+    app.logger = Mock()
+    requester = litellmchat.LiteLLMRequester(ap=app, config={})
+    args = {
+        'model': 'openai/deepseek-v4-pro',
+        'messages': [{'role': 'user', 'content': '你好'}],
+        'stream': True,
+        'api_key': 'secret-key',
+        'client': object(),
+        'extra_headers': {
+            'Authorization': 'Bearer secret-key',
+            'X-Request-ID': 'request-1',
+        },
+    }
+
+    with patch.object(litellmchat, 'acompletion', new=AsyncMock(return_value=object())):
+        await requester._completion(args)
+
+    log_message = app.logger.info.call_args.args[0]
+    assert '"messages": [{"role": "user", "content": "你好"}]' in log_message
+    assert '"X-Request-ID": "request-1"' in log_message
+    assert 'secret-key' not in log_message
+    assert '"api_key"' not in log_message
+    assert '"client"' not in log_message
+
+
 class TestStreamEOFWithoutFinish:
     def test_does_not_swallow_transport_failure_after_content(self):
         error = litellm.exceptions.MidStreamFallbackError(

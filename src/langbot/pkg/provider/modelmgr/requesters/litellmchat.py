@@ -1333,6 +1333,18 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
     _SENSITIVE_DIAGNOSTIC = re.compile(
         r'(?i)(?:bearer\s+|api[_ -]?key["\s:=]+|token["\s:=]+)([^\s,;"\']+)'
     )
+    _REQUEST_LOG_SECRET_KEYS = frozenset(
+        {
+            'api_key',
+            'authorization',
+            'client',
+            'http_client',
+            'proxy-authorization',
+            'shared_session',
+            'ssl_certificate',
+            'x-api-key',
+        }
+    )
 
     @staticmethod
     def _upstream_error_details(e: Exception) -> tuple[str | None, str]:
@@ -1379,6 +1391,29 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
             single_line,
         )
         return single_line[:1000]
+
+    @classmethod
+    def _safe_request_log_value(cls, value: typing.Any) -> typing.Any:
+        """Return JSON-safe request data with credentials and large blobs removed."""
+        if isinstance(value, dict):
+            return {
+                str(key): cls._safe_request_log_value(item)
+                for key, item in value.items()
+                if str(key).lower() not in cls._REQUEST_LOG_SECRET_KEYS
+            }
+        if isinstance(value, (list, tuple, set)):
+            return [cls._safe_request_log_value(item) for item in value]
+        if isinstance(value, bytes):
+            return f'[bytes:{len(value)}]'
+        if isinstance(value, str):
+            if value.startswith('data:') and ';base64,' in value:
+                return f'{value.partition(",")[0]},[base64:{len(value.partition(",")[2])}]'
+            if len(value) > 16000:
+                return value[:16000] + f'...[truncated:{len(value) - 16000}]'
+            return value
+        if value is None or isinstance(value, (bool, int, float)):
+            return value
+        return f'[{type(value).__name__}]'
 
     @staticmethod
     def _response_json(response) -> dict | None:
@@ -1540,6 +1575,10 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
             args['extra_headers'] = headers
 
     async def _completion(self, args):
+        logger = getattr(self.ap, 'logger', None)
+        if logger is not None:
+            safe_args = self._safe_request_log_value(args)
+            logger.info(f'Model request parameters={json.dumps(safe_args, ensure_ascii=False, default=str)}')
         state = current_call.get()
         if state:
             state.mark('request_started_ms')
