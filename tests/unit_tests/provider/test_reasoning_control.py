@@ -13,10 +13,6 @@ from langbot.pkg.provider.modelmgr.requesters import litellmchat
 from langbot.pkg.provider.modelmgr.requesters.litellmchat import LiteLLMRequester
 
 
-def _completion_args() -> dict:
-    return {'messages': [{'role': 'user', 'content': 'Hi'}]}
-
-
 def _runtime_model(
     request: LiteLLMRequester,
     level: str = 'provider_default',
@@ -535,7 +531,7 @@ async def test_completion_args_reject_reasoning_extra_arg_conflicts(monkeypatch)
     model.provider.token_mgr.get_token = lambda: 'test-token'
 
     with pytest.raises(errors.RequesterError, match='conflicts with advanced parameters'):
-        await request._build_completion_args(model, [provider_message.Message(role='user', content='Hi')])
+        await request._build_completion_args(model, [])
 
 
 @pytest.mark.asyncio
@@ -545,7 +541,7 @@ async def test_openai_compatible_reasoning_effort_is_explicitly_allowed(monkeypa
     model.model_entity.extra_args = {'allowed_openai_params': ['custom_extension']}
     model.provider.token_mgr.get_token = lambda: 'test-token'
 
-    args = await request._build_completion_args(model, [provider_message.Message(role='user', content='Hi')])
+    args = await request._build_completion_args(model, [])
 
     assert args['reasoning_effort'] == 'high'
     assert args['allowed_openai_params'] == ['custom_extension', 'reasoning_effort']
@@ -557,7 +553,7 @@ async def test_provider_default_does_not_allow_or_send_reasoning_effort():
     model = _runtime_model(request, 'provider_default', name='deepseek-v4-flash')
     model.provider.token_mgr.get_token = lambda: 'test-token'
 
-    args = await request._build_completion_args(model, [provider_message.Message(role='user', content='Hi')])
+    args = await request._build_completion_args(model, [])
 
     assert 'reasoning_effort' not in args
     assert 'allowed_openai_params' not in args
@@ -571,7 +567,7 @@ async def test_deepseek_disabled_thinking_is_merged_into_extra_body(monkeypatch)
     model.model_entity.extra_args = {'extra_body': {'custom_extension': True}}
     model.provider.token_mgr.get_token = lambda: 'test-token'
 
-    args = await request._build_completion_args(model, [provider_message.Message(role='user', content='Hi')])
+    args = await request._build_completion_args(model, [])
 
     assert args['extra_body'] == {
         'custom_extension': True,
@@ -645,7 +641,7 @@ async def test_anthropic_history_promotes_thinking_blocks_instead_of_reasoning_c
 @pytest.mark.asyncio
 async def test_non_stream_anthropic_thinking_blocks_are_preserved(monkeypatch):
     request = _requester('anthropic', 'anthropic-messages')
-    request._build_completion_args = AsyncMock(return_value=_completion_args())
+    request._build_completion_args = AsyncMock(return_value={})
     thinking_blocks = [{'type': 'thinking', 'thinking': 'private reasoning', 'signature': 'sig'}]
     response = SimpleNamespace(
         choices=[
@@ -663,11 +659,7 @@ async def test_non_stream_anthropic_thinking_blocks_are_preserved(monkeypatch):
     )
     monkeypatch.setattr(litellmchat, 'acompletion', AsyncMock(return_value=response))
 
-    message, _ = await request.invoke_llm(
-        None,
-        _runtime_model(request, 'high', name='claude-sonnet-4-6'),
-        [provider_message.Message(role='user', content='Hi')],
-    )
+    message, _ = await request.invoke_llm(None, _runtime_model(request, 'high', name='claude-sonnet-4-6'), [])
 
     assert message.content == '<think>\nprivate reasoning\n</think>\nanswer'
     assert message.provider_specific_fields == {'thinking_blocks': thinking_blocks}
@@ -684,7 +676,7 @@ class _Dumpable:
 @pytest.mark.asyncio
 async def test_non_stream_reasoning_content_is_preserved(monkeypatch):
     request = _requester('deepseek')
-    request._build_completion_args = AsyncMock(return_value=_completion_args())
+    request._build_completion_args = AsyncMock(return_value={})
     response = SimpleNamespace(
         choices=[
             SimpleNamespace(
@@ -701,12 +693,7 @@ async def test_non_stream_reasoning_content_is_preserved(monkeypatch):
     )
     monkeypatch.setattr(litellmchat, 'acompletion', AsyncMock(return_value=response))
 
-    message, _ = await request.invoke_llm(
-        None,
-        _runtime_model(request),
-        [provider_message.Message(role='user', content='Hi')],
-        remove_think=True,
-    )
+    message, _ = await request.invoke_llm(None, _runtime_model(request), [], remove_think=True)
 
     assert message.content == 'answer'
     assert message.provider_specific_fields == {'reasoning_content': 'private reasoning'}
@@ -715,7 +702,7 @@ async def test_non_stream_reasoning_content_is_preserved(monkeypatch):
 @pytest.mark.asyncio
 async def test_stream_reasoning_round_trip_with_hidden_display(monkeypatch):
     request = _requester('deepseek')
-    request._build_completion_args = AsyncMock(return_value=_completion_args())
+    request._build_completion_args = AsyncMock(return_value={})
 
     async def chunks():
         yield SimpleNamespace(
@@ -762,7 +749,7 @@ async def test_stream_reasoning_round_trip_with_hidden_display(monkeypatch):
 @pytest.mark.asyncio
 async def test_stream_reasoning_content_is_wrapped_for_display(monkeypatch):
     request = _requester('deepseek')
-    request._build_completion_args = AsyncMock(return_value=_completion_args())
+    request._build_completion_args = AsyncMock(return_value={})
 
     async def chunks():
         yield SimpleNamespace(
@@ -809,7 +796,7 @@ async def test_stream_reasoning_content_is_wrapped_for_display(monkeypatch):
 @pytest.mark.asyncio
 async def test_stream_anthropic_thinking_blocks_are_preserved(monkeypatch):
     request = _requester('anthropic', 'anthropic-messages')
-    request._build_completion_args = AsyncMock(return_value=_completion_args())
+    request._build_completion_args = AsyncMock(return_value={})
     thinking_blocks = [{'type': 'thinking', 'thinking': 'private ', 'signature': 'sig'}]
 
     async def chunks():
@@ -857,7 +844,7 @@ async def test_stream_anthropic_thinking_blocks_are_preserved(monkeypatch):
 @pytest.mark.asyncio
 async def test_hidden_thinking_does_not_drop_same_delta_tool_call(monkeypatch):
     request = _requester('openai', 'openai-chat-completions')
-    request._build_completion_args = AsyncMock(return_value=_completion_args())
+    request._build_completion_args = AsyncMock(return_value={})
 
     async def chunks():
         yield SimpleNamespace(

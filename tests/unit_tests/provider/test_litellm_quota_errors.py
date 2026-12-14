@@ -15,7 +15,6 @@ from langbot.pkg.i18n import language_scope
 from langbot.pkg.provider.modelmgr.errors import RequesterError
 from langbot.pkg.provider.modelmgr.request_policy import CallState, RequestPolicy, current_call
 from langbot.pkg.provider.modelmgr.requesters.litellmchat import LiteLLMRequester
-from langbot_plugin.api.entities.builtin.provider.message import Message
 from tests.unit_tests.provider.test_reasoning_control import _runtime_model
 
 QUOTA_MESSAGE = 'Insufficient balance or quota for this model. Please top up and try again.'
@@ -58,7 +57,7 @@ async def _stream_error(base_url: str, api_key: str) -> RequesterError:
     token = current_call.set(CallState(RequestPolicy()))
     try:
         with pytest.raises(RequesterError) as caught:
-            [chunk async for chunk in adapter.invoke_llm_stream(None, model, [Message(role='user', content='Hi')])]
+            [chunk async for chunk in adapter.invoke_llm_stream(None, model, [])]
         return caught.value
     finally:
         current_call.reset(token)

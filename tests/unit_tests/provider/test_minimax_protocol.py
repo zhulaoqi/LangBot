@@ -98,7 +98,7 @@ async def test_flash_effort_is_serialized_without_changing_input(provider, wire,
 @pytest.mark.asyncio
 @pytest.mark.parametrize('level,expected', [('enabled', 'adaptive'), ('disabled', 'disabled')])
 async def test_m3_thinking_switch(provider, wire, level, expected):
-    await provider.invoke_llm(None, runtime(provider, 'MiniMax-M3', level), [Message(role='user', content='Hi')])
+    await provider.invoke_llm(None, runtime(provider, 'MiniMax-M3', level), [])
     assert wire[0][-1][1]['thinking'] == {'type': expected}
 
 
@@ -108,7 +108,7 @@ async def test_m3_thinking_switch(provider, wire, level, expected):
 )
 async def test_unsupported_thinking_rejected_before_http(provider, wire, name, level):
     with pytest.raises(errors.RequesterError):
-        await provider.invoke_llm(None, runtime(provider, name, level), [Message(role='user', content='Hi')])
+        await provider.invoke_llm(None, runtime(provider, name, level), [])
     assert wire[0] == []
 
 
@@ -190,15 +190,7 @@ async def test_tool_followup_replays_original_assistant_not_rendered_text(
                 200, content=''.join(events) + 'data: [DONE]\n\n', headers={'content-type': 'text/event-stream'}
             )
         )
-        chunks = [
-            chunk
-            async for chunk in provider.invoke_llm_stream(
-                None,
-                model,
-                [Message(role='user', content='Hi')],
-                remove_think=hide_thinking,
-            )
-        ]
+        chunks = [chunk async for chunk in provider.invoke_llm_stream(None, model, [], remove_think=hide_thinking)]
         fields = {}
         calls = []
         for chunk in chunks:
@@ -214,12 +206,7 @@ async def test_tool_followup_replays_original_assistant_not_rendered_text(
         )
     else:
         wire[1].append(httpx.Response(200, json=completion(original)))
-        response, _ = await provider.invoke_llm(
-            None,
-            model,
-            [Message(role='user', content='Hi')],
-            remove_think=hide_thinking,
-        )
+        response, _ = await provider.invoke_llm(None, model, [], remove_think=hide_thinking)
     if hide_thinking:
         assert response.content == 'answer'
     assert response.provider_specific_fields[minimax.RAW_CONTENT_FIELD] == original['content']
@@ -277,15 +264,7 @@ async def test_stream_without_finish_reason_flushes_one_complete_history_snapsho
     wire[1].append(
         httpx.Response(200, content=''.join(events) + 'data: [DONE]\n\n', headers={'content-type': 'text/event-stream'})
     )
-    chunks = [
-        chunk
-        async for chunk in provider.invoke_llm_stream(
-            None,
-            runtime(provider),
-            [Message(role='user', content='Hi')],
-            remove_think=True,
-        )
-    ]
+    chunks = [chunk async for chunk in provider.invoke_llm_stream(None, runtime(provider), [], remove_think=True)]
     snapshots = [
         chunk.provider_specific_fields[minimax.RAW_CONTENT_FIELD]
         for chunk in chunks

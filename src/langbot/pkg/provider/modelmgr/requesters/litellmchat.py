@@ -1329,22 +1329,6 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         re.IGNORECASE,
     )
     _SAFE_ERROR_CODE = re.compile(r'^[A-Za-z0-9_.-]{1,64}$')
-    _BAD_REQUEST_ERROR_CODES = frozenset({'invalid_argument'})
-    _SENSITIVE_DIAGNOSTIC = re.compile(
-        r'(?i)(?:bearer\s+|api[_ -]?key["\s:=]+|token["\s:=]+)([^\s,;"\']+)'
-    )
-    _REQUEST_LOG_SECRET_KEYS = frozenset(
-        {
-            'api_key',
-            'authorization',
-            'client',
-            'http_client',
-            'proxy-authorization',
-            'shared_session',
-            'ssl_certificate',
-            'x-api-key',
-        }
-    )
 
     @staticmethod
     def _upstream_error_details(e: Exception) -> tuple[str | None, str]:
@@ -1380,40 +1364,6 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
             texts.append(message if isinstance(message, str) else str(current))
             current = current.__cause__ or current.__context__
         return code, ' '.join(texts)
-
-    @classmethod
-    def _safe_upstream_diagnostic(cls, text: str) -> str:
-        """Bound and redact a provider diagnostic before writing operator logs."""
-        single_line = ' '.join((text or '').split())
-        single_line = re.sub(r'(?i)\b(?:https?|wss?)://\S+', '[URL]', single_line)
-        single_line = cls._SENSITIVE_DIAGNOSTIC.sub(
-            lambda match: match.group(0).replace(match.group(1), '[REDACTED]'),
-            single_line,
-        )
-        return single_line[:1000]
-
-    @classmethod
-    def _safe_request_log_value(cls, value: typing.Any) -> typing.Any:
-        """Return JSON-safe request data with credentials and large blobs removed."""
-        if isinstance(value, dict):
-            return {
-                str(key): cls._safe_request_log_value(item)
-                for key, item in value.items()
-                if str(key).lower() not in cls._REQUEST_LOG_SECRET_KEYS
-            }
-        if isinstance(value, (list, tuple, set)):
-            return [cls._safe_request_log_value(item) for item in value]
-        if isinstance(value, bytes):
-            return f'[bytes:{len(value)}]'
-        if isinstance(value, str):
-            if value.startswith('data:') and ';base64,' in value:
-                return f'{value.partition(",")[0]},[base64:{len(value.partition(",")[2])}]'
-            if len(value) > 16000:
-                return value[:16000] + f'...[truncated:{len(value) - 16000}]'
-            return value
-        if value is None or isinstance(value, (bool, int, float)):
-            return value
-        return f'[{type(value).__name__}]'
 
     @staticmethod
     def _response_json(response) -> dict | None:
@@ -1459,28 +1409,12 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
         metadata = error_metadata(e)
         status = metadata['status_code']
         upstream_code, upstream_text = self._upstream_error_details(e)
-        diagnostic = self._safe_upstream_diagnostic(upstream_text)
-        logger = getattr(self.ap, 'logger', None)
-        if logger is not None and diagnostic:
-            logger.warning(
-                'Model provider request failed status=%s code=%s detail=%s',
-                status,
-                upstream_code or '-',
-                diagnostic,
-            )
         if self._is_quota_error(status, upstream_code, upstream_text):
             raise errors.RequesterError(
                 t('Insufficient balance or quota for this model. Please top up and try again.'),
                 code='quota_exceeded',
                 retryable=False,
                 **metadata,
-            ) from e
-        if upstream_code and upstream_code.lower() in self._BAD_REQUEST_ERROR_CODES:
-            raise errors.RequesterError(
-                f'{t("Invalid request parameters")} [{upstream_code}]',
-                code='bad_request',
-                retryable=False,
-                **{**metadata, 'status_code': 400},
             ) from e
         mappings = (
             (litellm.ContextWindowExceededError, 'context_length', t('Context length exceeded'), False),
@@ -1575,10 +1509,6 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
             args['extra_headers'] = headers
 
     async def _completion(self, args):
-        logger = getattr(self.ap, 'logger', None)
-        if logger is not None:
-            safe_args = self._safe_request_log_value(args)
-            logger.info(f'Model request parameters={json.dumps(safe_args, ensure_ascii=False, default=str)}')
         state = current_call.get()
         if state:
             state.mark('request_started_ms')
@@ -1677,12 +1607,6 @@ class LiteLLMRequester(requester.ProviderAPIRequester):
             args.update(model.model_entity.extra_args)
         args.update(extra_args)
         args.pop('reasoning_config', None)
-        if not isinstance(args.get('messages'), list) or not args['messages']:
-            raise errors.RequesterError(
-                t('Invalid request parameters'),
-                code='invalid_request',
-                retryable=False,
-            )
 
         reasoning_args = self._build_reasoning_args(model)
         if reasoning_args:

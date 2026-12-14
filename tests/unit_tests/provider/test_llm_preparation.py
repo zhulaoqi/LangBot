@@ -99,87 +99,6 @@ async def test_real_http_reuses_socket_with_rotating_key_and_timeout(monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_openai_compatible_sse_error_preserves_invalid_argument(monkeypatch):
-    monkeypatch.setenv('NO_PROXY', '127.0.0.1,localhost')
-
-    async def handle(_request):
-        error = {
-            'code': 'INVALID_ARGUMENT',
-            'error': True,
-            'message': 'Unknown model: deepseek-v4-pro',
-        }
-        return web.Response(text=f'data: {json.dumps(error)}\n\n', content_type='text/event-stream')
-
-    app = web.Application()
-    app.router.add_post('/v1/chat/completions', handle)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, '127.0.0.1', 0)
-    await site.start()
-    port = site._server.sockets[0].getsockname()[1]
-    adapter = LiteLLMRequester(
-        Mock(),
-        {
-            'custom_llm_provider': 'openai',
-            'base_url': f'http://127.0.0.1:{port}/v1',
-        },
-    )
-    await adapter.initialize()
-    model = _runtime_model(adapter, name='deepseek-v4-pro')
-    model.provider.token_mgr.get_token = Mock(return_value='test')
-    try:
-        stream = adapter.invoke_llm_stream(None, model, [Message(role='user', content='Hi')])
-        with pytest.raises(RequesterError) as exc_info:
-            await anext(stream)
-        assert exc_info.value.code == 'bad_request'
-        assert exc_info.value.retryable is False
-        assert '[INVALID_ARGUMENT]' in str(exc_info.value)
-    finally:
-        await adapter.aclose()
-        await runner.cleanup()
-
-
-@pytest.mark.asyncio
-async def test_openai_compatible_scalar_sse_error_preserves_invalid_argument(monkeypatch):
-    monkeypatch.setenv('NO_PROXY', '127.0.0.1,localhost')
-
-    async def handle(_request):
-        error = {
-            'code': 'INVALID_ARGUMENT',
-            'error': 'messages is null',
-        }
-        return web.Response(text=f'data: {json.dumps(error)}\n\n', content_type='text/event-stream')
-
-    app = web.Application()
-    app.router.add_post('/v1/chat/completions', handle)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, '127.0.0.1', 0)
-    await site.start()
-    port = site._server.sockets[0].getsockname()[1]
-    adapter = LiteLLMRequester(
-        Mock(),
-        {
-            'custom_llm_provider': 'openai',
-            'base_url': f'http://127.0.0.1:{port}/v1',
-        },
-    )
-    await adapter.initialize()
-    model = _runtime_model(adapter, name='deepseek-v4-pro')
-    model.provider.token_mgr.get_token = Mock(return_value='test')
-    try:
-        stream = adapter.invoke_llm_stream(None, model, [Message(role='user', content='Hi')])
-        with pytest.raises(RequesterError) as exc_info:
-            await anext(stream)
-        assert exc_info.value.code == 'bad_request'
-        assert exc_info.value.retryable is False
-        assert '[INVALID_ARGUMENT]' in str(exc_info.value)
-    finally:
-        await adapter.aclose()
-        await runner.cleanup()
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize('cancel', [False, True])
 async def test_stream_holds_pool_lease_until_consumer_close(cancel):
     adapter = _requester('openai')
@@ -200,7 +119,7 @@ async def test_stream_holds_pool_lease_until_consumer_close(cancel):
             closed.set()
 
     with patch('langbot.pkg.provider.modelmgr.requesters.litellmchat.acompletion', new=AsyncMock(return_value=raw())):
-        stream = adapter.invoke_llm_stream(None, model, [Message(role='user', content='Hi')])
+        stream = adapter.invoke_llm_stream(None, model, [])
         await anext(stream)
         client = adapter._http_pool.client
         await adapter.aclose()
@@ -305,9 +224,7 @@ async def test_budget_mapping_through_existing_extra_args(provider, name, budget
     model = _runtime_model(adapter, name=name)
     model.provider.token_mgr.get_token = Mock(return_value='test')
     args = await adapter._build_completion_args(
-        model,
-        [Message(role='user', content='Hi')],
-        extra_args={'reasoning_config': {'budget_tokens': budget}, 'max_tokens': 4096},
+        model, [], extra_args={'reasoning_config': {'budget_tokens': budget}, 'max_tokens': 4096}
     )
     for key, value in expected.items():
         assert args[key] == value
@@ -331,11 +248,7 @@ async def test_budget_not_silently_dropped_on_unsupported_model(provider, name, 
     model = _runtime_model(adapter, name=name)
     model.provider.token_mgr.get_token = Mock(return_value='test')
     with pytest.raises(RequesterError, match='budget'):
-        await adapter._build_completion_args(
-            model,
-            [Message(role='user', content='Hi')],
-            extra_args={'reasoning_config': {'budget_tokens': budget}},
-        )
+        await adapter._build_completion_args(model, [], extra_args={'reasoning_config': {'budget_tokens': budget}})
 
 
 def test_runner_level_replaces_call_and_model_budget():
@@ -534,7 +447,7 @@ async def test_codex_reuses_real_connection(monkeypatch):
     model = SimpleNamespace(model_entity=SimpleNamespace(name='test', extra_args={}, reasoning_config=None))
     try:
         for _ in range(2):
-            message, _ = await adapter.invoke_llm(None, model, [Message(role='user', content='Hi')])
+            message, _ = await adapter.invoke_llm(None, model, [])
             assert message.content == 'ok'
         assert sockets[0] is sockets[1]
     finally:

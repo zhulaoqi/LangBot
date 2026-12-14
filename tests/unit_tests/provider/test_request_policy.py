@@ -206,7 +206,7 @@ async def test_headers_and_sdk_retry_ownership():
     try:
         args = await adapter._build_completion_args(
             MockRuntimeModel(),
-            [Message(role='user', content='Hi')],
+            [],
             extra_args={
                 'request_policy': {'retries': 2},
                 'num_retries': 2,
@@ -230,7 +230,7 @@ async def test_headers_and_sdk_retry_ownership():
 @pytest.mark.parametrize('url', ['https://gateway.example/v1', 'https://openrouter.ai.evil.example/v1'])
 async def test_no_vendor_headers_on_unrelated_hosts(url):
     adapter = LiteLLMRequester(Mock(), {'base_url': url})
-    args = await adapter._build_completion_args(MockRuntimeModel(), [Message(role='user', content='Hi')])
+    args = await adapter._build_completion_args(MockRuntimeModel(), [])
     assert not args.get('extra_headers')
     assert args['num_retries'] == 0
 
@@ -374,15 +374,7 @@ async def test_hidden_reasoning_marks_raw_event_and_usage():
         with patch(
             'langbot.pkg.provider.modelmgr.requesters.litellmchat.acompletion', new=AsyncMock(return_value=raw())
         ):
-            chunks = [
-                c
-                async for c in adapter.invoke_llm_stream(
-                    None,
-                    MockRuntimeModel(),
-                    [Message(role='user', content='Hi')],
-                    remove_think=True,
-                )
-            ]
+            chunks = [c async for c in adapter.invoke_llm_stream(None, MockRuntimeModel(), [], remove_think=True)]
     finally:
         current_call.reset(token)
     assert state.raw_started
@@ -524,7 +516,7 @@ async def test_hidden_raw_events_reset_idle_not_first_visible_deadline(runtime_p
             async for chunk in runtime_provider.invoke_llm_stream(
                 None,
                 runtime_llm_model,
-                [Message(role='user', content='Hi')],
+                [],
                 extra_args={'request_policy': {'first_event_timeout': 1, 'stream_idle_timeout': 2}},
                 execution_context=TEST_EXECUTION_CONTEXT,
             )
@@ -594,15 +586,7 @@ async def test_nonstream_uses_response_budget_not_first_event():
     token = current_call.set(state)
     try:
         with patch('langbot.pkg.provider.modelmgr.requesters.litellmchat.acompletion', new=completion):
-            assert (
-                await adapter._completion(
-                    {
-                        'messages': [{'role': 'user', 'content': 'Hi'}],
-                        'stream': False,
-                    }
-                )
-                == 'complete'
-            )
+            assert await adapter._completion({'stream': False}) == 'complete'
     finally:
         current_call.reset(token)
 
@@ -633,7 +617,7 @@ async def test_litellm_stream_close_and_cancel_release_upstream(runtime_provider
         stream = runtime_provider.invoke_llm_stream(
             None,
             runtime_llm_model,
-            [Message(role='user', content='Hi')],
+            [],
             extra_args={'request_policy': {'retries': 3}},
             execution_context=TEST_EXECUTION_CONTEXT,
         )

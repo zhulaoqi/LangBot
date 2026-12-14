@@ -16,7 +16,6 @@ import httpx
 
 from langbot.pkg.provider.modelmgr.requesters import litellmchat
 from langbot.pkg.provider.modelmgr import errors
-from langbot_plugin.api.entities.builtin.provider import message as provider_message
 
 
 class MockRuntimeModel:
@@ -81,11 +80,7 @@ async def test_closing_consumer_closes_provider_http_stream():
             closed.set()
 
     with patch.object(litellmchat, 'acompletion', new=AsyncMock(side_effect=lambda **kw: provider())):
-        output = requester.invoke_llm_stream(
-            query=None,
-            model=MockRuntimeModel(),
-            messages=[provider_message.Message(role='user', content='Hi')],
-        )
+        output = requester.invoke_llm_stream(query=None, model=MockRuntimeModel(), messages=[])
         assert (await anext(output)).content == 'first'
         await output.aclose()
     assert closed.is_set()
@@ -117,47 +112,6 @@ class TestBuildLiteLLMModelName:
         requester = litellmchat.LiteLLMRequester(ap=Mock(), config={'custom_llm_provider': 'openai'})
         result = requester._build_litellm_model_name('claude-3', custom_llm_provider='anthropic')
         assert result == 'anthropic/claude-3'
-
-
-@pytest.mark.asyncio
-async def test_completion_logs_request_parameters_without_credentials():
-    app = Mock()
-    app.logger = Mock()
-    requester = litellmchat.LiteLLMRequester(ap=app, config={})
-    args = {
-        'model': 'openai/deepseek-v4-pro',
-        'messages': [{'role': 'user', 'content': '你好'}],
-        'stream': True,
-        'api_key': 'secret-key',
-        'client': object(),
-        'extra_headers': {
-            'Authorization': 'Bearer secret-key',
-            'X-Request-ID': 'request-1',
-        },
-    }
-
-    with patch.object(litellmchat, 'acompletion', new=AsyncMock(return_value=object())):
-        await requester._completion(args)
-
-    log_message = app.logger.info.call_args.args[0]
-    assert '"messages": [{"role": "user", "content": "你好"}]' in log_message
-    assert '"X-Request-ID": "request-1"' in log_message
-    assert 'secret-key' not in log_message
-    assert '"api_key"' not in log_message
-    assert '"client"' not in log_message
-
-
-@pytest.mark.asyncio
-async def test_build_completion_args_rejects_empty_messages():
-    app = Mock()
-    app.tool_mgr.generate_tools_for_openai = AsyncMock(return_value=None)
-    requester = litellmchat.LiteLLMRequester(ap=app, config={'custom_llm_provider': 'openai'})
-
-    with pytest.raises(errors.RequesterError) as exc_info:
-        await requester._build_completion_args(MockRuntimeModel('deepseek-v4-flash'), [], [], {}, stream=True)
-
-    assert exc_info.value.code == 'invalid_request'
-    assert exc_info.value.retryable is False
 
 
 class TestStreamEOFWithoutFinish:
@@ -459,13 +413,7 @@ class TestInvokeLLMStreamUsage:
 
         with patch.object(litellmchat, 'acompletion', new=AsyncMock(side_effect=lambda **kw: provider_stream())):
             received = []
-            messages = [provider_message.Message(role='user', content='Hi')]
-            async for chunk in requester.invoke_llm_stream(
-                query=None,
-                model=model,
-                messages=messages,
-                remove_think=True,
-            ):
+            async for chunk in requester.invoke_llm_stream(query=None, model=model, messages=[], remove_think=True):
                 if chunk.content:
                     received.append(chunk.content)
                     assert received == consumed
