@@ -245,9 +245,14 @@ class SurveyManager:
         attachments: list[dict],
         user_email: str | None = None,
     ) -> bool:
-        """Submit an on-demand user feedback item to Space."""
+        """Submit sidebar feedback to Space, or keep it on this instance.
+
+        ``space.disable_telemetry`` turns off the Space client. An explicit
+        feedback submission is not usage telemetry, so it is stored locally
+        instead of being rejected.
+        """
         if not self._is_space_configured():
-            return False
+            return await self._store_feedback_locally(content, attachments, user_email)
         try:
             url = f'{self._space_url}/api/v1/survey/feedback'
             metadata = await self._build_base_metadata(user_email)
@@ -269,6 +274,35 @@ class SurveyManager:
         except Exception as e:
             self.ap.logger.warning(f'Failed to submit feedback: {e}')
         return False
+
+    async def _store_feedback_locally(
+        self,
+        content: str,
+        attachments: list[dict],
+        user_email: str | None,
+    ) -> bool:
+        import json
+
+        from ..entity.persistence.product_feedback import ProductFeedback
+
+        try:
+            await self.ap.persistence_mgr.execute_async(
+                sqlalchemy.insert(ProductFeedback).values(
+                    account_email=(user_email or '')[:255] or None,
+                    content=content,
+                    attachments=json.dumps(attachments, ensure_ascii=False),
+                )
+            )
+            self.ap.logger.info(
+                'Stored product feedback locally from %s (%d chars, %d images)',
+                user_email or '-',
+                len(content),
+                len(attachments),
+            )
+            return True
+        except Exception as e:
+            self.ap.logger.warning(f'Failed to store feedback locally: {e}')
+            return False
 
     async def dismiss_survey(self, survey_id: str) -> bool:
         """Dismiss a survey."""

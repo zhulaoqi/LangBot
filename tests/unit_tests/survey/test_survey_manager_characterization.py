@@ -122,11 +122,18 @@ async def test_submit_feedback_sends_metadata_and_accepts_success(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_submit_feedback_fails_closed_for_unconfigured_and_failed_transport(monkeypatch):
+async def test_submit_feedback_is_stored_locally_when_space_is_disabled():
     app = make_app(configured=False)
+    app.persistence_mgr.execute_async = AsyncMock()
     manager = survey_module.SurveyManager(app)
-    assert await manager.submit_feedback('A report', []) is False
 
+    assert await manager.submit_feedback('A report', [], user_email='user@example.com') is True
+    app.persistence_mgr.execute_async.assert_awaited()
+    app.logger.info.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_submit_feedback_fails_closed_when_space_transport_fails(monkeypatch):
     app = make_app()
     manager = survey_module.SurveyManager(app)
     manager._space_url = 'https://space.example'
