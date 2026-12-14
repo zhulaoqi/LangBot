@@ -11,10 +11,9 @@ import remarkGfm from "remark-gfm";
 import remarkStringify from "remark-stringify";
 import { parse as parseYaml } from "yaml";
 import { collectMdxDocuments, normalizeMdxContent } from "./prepare-fumapress.mjs";
-import { docsPublicBase } from "./docs-public-base.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-export const BASE = docsPublicBase();
+export const BASE = "https://langbot.app/docs";
 export const LOCALES = ["en", "zh", "ja"];
 const METHODS = /^(get|put|post|delete|patch|options|head|trace)$/;
 const encode = (value) => value.split("/").map(encodeURIComponent).join("/");
@@ -38,7 +37,7 @@ export function canonicalLink(value, document, routes, redirects = [], seen = ne
   if (absolute) {
     // Example URLs can contain prose punctuation; only parse our docs hosts.
     if (!/^(?:https?:)?\/\/(?:docs\.langbot\.app|langbot\.app)(?:\/|$)/i.test(value)) return value;
-    const url = new URL(value, "https://langbot.app");
+    const url = new URL(value, BASE);
     if (url.hostname === "docs.langbot.app") local = `${url.pathname}${url.search}${url.hash}`;
     else if (url.origin === "https://langbot.app" && (url.pathname === "/docs" || url.pathname.startsWith("/docs/"))) {
       local = `${url.pathname.slice(5) || "/"}${url.search}${url.hash}`;
@@ -218,10 +217,8 @@ export async function generateAgentDocs({ root = ROOT, output = path.join(root, 
   if (new Set(pages.map((page) => page.route)).size !== pages.length) throw new Error("Duplicate agent page routes");
   // Use the real static sitemap as the acceptance boundary, not a guessed count.
   const sitemap = await readFile(path.join(output, "sitemap.xml"), "utf8");
-  // Self-hosted builds rewrite the host away. Compare the /docs path only.
-  const sitePath = (url) => decodeURIComponent(url.replace(/\/$/, "").replace(/^https:\/\/langbot\.app/, ""));
-  const actual = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => sitePath(match[1])).sort();
-  const expected = pages.map((page) => sitePath(page.url)).sort();
+  const actual = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => decodeURIComponent(match[1].replace(/\/$/, ""))).sort();
+  const expected = pages.map((page) => decodeURIComponent(page.url)).sort();
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error("Agent sources do not match the exported sitemap");
   for (const page of pages) {
     const target = path.join(output, `${page.route}.md`);

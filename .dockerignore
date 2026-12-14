@@ -38,8 +38,8 @@ sdk/.ruff_cache/
 **/*.lbpkg
 
 # Not needed at runtime: tests, repo-level dev tooling and agent skills.
-# The documentation source stays in the context. docker/langbot/Dockerfile
-# builds it into /docs. Generated docs directories are ignored above.
+# Documentation source stays available for docker/langbot-doc/Dockerfile.
+# Generated docs directories are ignored above.
 dev-docs/
 tests/
 tools/

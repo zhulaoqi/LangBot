@@ -505,6 +505,6 @@ export default defineConfig({
     robotsPlugin({
       rules: [{ userAgent: "*", allow: ["/", "/_next/"] }],
       sitemap: true,
-      additionalContent: `Sitemap: ${SITE_URL}/sitemap-alternates.xml`,
+      additionalContent: "Sitemap: https://langbot.app/docs/sitemap-alternates.xml",
     }),
   );

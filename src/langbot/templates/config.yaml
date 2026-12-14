@@ -5,8 +5,9 @@ feishu:
     app_id: ''
     app_secret: ''
 docs:
-    # Empty serves the documentation built into this image at /docs.
-    # Set an upstream only to proxy that path somewhere else.
+    # Separate documentation site. The WebUI opens /docs on this same host,
+    # and Core proxies that path here.
+    # Example: http://langbot-doc:8080
     upstream: ''
 api:
     host: '0.0.0.0'

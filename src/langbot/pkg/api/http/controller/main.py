@@ -17,7 +17,7 @@ from ....utils import importutil
 
 from . import groups
 from . import group
-from .docs_proxy import docs_proxy_target, local_docs_root, resolve_docs_file
+from .docs_proxy import docs_proxy_target
 from .groups import provider as groups_provider
 from .groups import platform as groups_platform
 from .groups import pipelines as groups_pipelines
@@ -230,10 +230,6 @@ class HTTPController:
             return str(section.get('upstream') or '').strip()
 
         async def proxy_docs(request_path: str):
-            docs_root = local_docs_root()
-            local_file = resolve_docs_file(docs_root, request_path) if docs_root else None
-            if local_file is not None:
-                return await quart.send_file(local_file, conditional=True)
             upstream = docs_upstream()
             if not upstream:
                 return quart.Response('Documentation site is not configured', status=404)

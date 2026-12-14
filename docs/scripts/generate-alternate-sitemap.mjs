@@ -3,10 +3,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { docsPublicBase } from "./docs-public-base.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const BASE = docsPublicBase();
+const BASE = "https://langbot.app/docs";
 const LOCALES = ["en", "zh", "ja"];
 const HREFLANG = { en: "en", zh: "zh-CN", ja: "ja" };
 
