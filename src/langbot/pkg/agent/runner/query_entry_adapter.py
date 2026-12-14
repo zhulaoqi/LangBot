@@ -481,7 +481,13 @@ class QueryEntryAdapter:
         if text_parts:
             text = ''.join(text_parts)
         if not contents and not text:
-            fallback_text = command_text_from_chain(getattr(query, 'message_chain', None))
+            variables = getattr(query, 'variables', None)
+            preprocessed_text = variables.get('user_message_text') if isinstance(variables, dict) else None
+            fallback_text = (
+                preprocessed_text
+                if isinstance(preprocessed_text, str) and preprocessed_text.strip()
+                else command_text_from_chain(getattr(query, 'message_chain', None))
+            )
             if fallback_text:
                 text = fallback_text
                 contents = [{'type': 'text', 'text': fallback_text}]
