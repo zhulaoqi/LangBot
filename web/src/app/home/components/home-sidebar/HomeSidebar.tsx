@@ -11,6 +11,7 @@ import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { sidebarConfigList } from '@/app/home/components/home-sidebar/sidbarConfigList';
 import langbotIcon from '@/app/assets/langbot-logo.webp';
 import { systemInfo, httpClient } from '@/app/infra/http/HttpClient';
+import { localDocsHref } from '@/app/infra/docs';
 import {
   clearUserInfo,
   getCloudServiceClientSync,
@@ -2537,17 +2538,11 @@ export default function HomeSidebar({
                       onClick={() => {
                         const language =
                           localStorage.getItem('langbot_language');
-                        if (language === 'zh-Hans' || language === 'zh-Hant') {
-                          window.open(
-                            'https://langbot.app/docs/zh/insight/guide',
-                            '_blank',
-                          );
-                        } else {
-                          window.open(
-                            'https://langbot.app/docs/en/insight/guide',
-                            '_blank',
-                          );
-                        }
+                        const docsPath =
+                          language === 'zh-Hans' || language === 'zh-Hant'
+                            ? 'https://langbot.app/docs/zh/insight/guide'
+                            : 'https://langbot.app/docs/en/insight/guide';
+                        window.open(localDocsHref(docsPath), '_blank');
                       }}
                     >
                       <CircleHelp />
