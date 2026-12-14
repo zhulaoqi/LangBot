@@ -4749,7 +4749,7 @@ const zhHans = {
       platform: '平台',
       exportFeedback: '导出反馈',
       description:
-        '告诉我们遇到的问题或想要的改进。提交时会附带实例 UUID 和登录账号，方便定位。',
+        '告诉我们遇到的问题或想要的改进。内容只保存在本系统，不会发给外部。',
       placeholder: '请描述你的建议、问题或复现步骤...',
       attachImage: '添加图片',
       screenshot: '截图',

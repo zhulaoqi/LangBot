@@ -5022,7 +5022,7 @@ const enUS = {
       platform: 'Platform',
       exportFeedback: 'Export Feedback',
       description:
-        'Tell us what went wrong or what could be better. Instance UUID and login account are included for diagnosis.',
+        'Tell us what went wrong or what could be better. It stays on this system and is not sent elsewhere.',
       placeholder: 'Describe your suggestion, issue, or reproduction steps...',
       attachImage: 'Add image',
       screenshot: 'Screenshot',
