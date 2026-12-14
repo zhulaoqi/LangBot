@@ -38,7 +38,7 @@ export function canonicalLink(value, document, routes, redirects = [], seen = ne
   if (absolute) {
     // Example URLs can contain prose punctuation; only parse our docs hosts.
     if (!/^(?:https?:)?\/\/(?:docs\.langbot\.app|langbot\.app)(?:\/|$)/i.test(value)) return value;
-    const url = new URL(value, BASE);
+    const url = new URL(value, "https://langbot.app");
     if (url.hostname === "docs.langbot.app") local = `${url.pathname}${url.search}${url.hash}`;
     else if (url.origin === "https://langbot.app" && (url.pathname === "/docs" || url.pathname.startsWith("/docs/"))) {
       local = `${url.pathname.slice(5) || "/"}${url.search}${url.hash}`;
