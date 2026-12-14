@@ -7,6 +7,7 @@ import os
 import re
 import typing
 
+import httpx
 import quart
 import quart_cors
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -16,6 +17,7 @@ from ....utils import importutil
 
 from . import groups
 from . import group
+from .docs_proxy import docs_proxy_target
 from .groups import provider as groups_provider
 from .groups import platform as groups_platform
 from .groups import pipelines as groups_pipelines
@@ -220,6 +222,45 @@ class HTTPController:
                 response.headers.pop('Last-Modified', None)
             return response
 
+        def docs_upstream() -> str:
+            data = getattr(getattr(self.ap, 'instance_config', None), 'data', {}) or {}
+            section = data.get('docs') if isinstance(data, dict) else None
+            if not isinstance(section, dict):
+                return ''
+            return str(section.get('upstream') or '').strip()
+
+        async def proxy_docs(request_path: str):
+            upstream = docs_upstream()
+            if not upstream:
+                return quart.Response('Documentation site is not configured', status=404)
+            target = docs_proxy_target(
+                upstream,
+                request_path,
+                quart.request.query_string.decode(),
+            )
+            timeout = httpx.Timeout(10.0, read=30.0)
+            try:
+                async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+                    upstream_response = await client.request(quart.request.method, target)
+            except httpx.HTTPError:
+                return quart.Response('Documentation site is unavailable', status=502)
+            headers = {}
+            for key in ('content-type', 'cache-control', 'etag', 'last-modified', 'location'):
+                value = upstream_response.headers.get(key)
+                if value:
+                    headers[key] = value
+            return quart.Response(
+                upstream_response.content,
+                status=upstream_response.status_code,
+                headers=headers,
+            )
+
+        @self.quart_app.route('/docs', methods=['GET', 'HEAD'])
+        @self.quart_app.route('/docs/', methods=['GET', 'HEAD'])
+        @self.quart_app.route('/docs/<path:docs_path>', methods=['GET', 'HEAD'])
+        async def docs_site(docs_path: str = ''):
+            return await proxy_docs(quart.request.path)
+
         @self.quart_app.route('/')
         async def index():
             response = await frontend_index()
@@ -230,6 +271,8 @@ class HTTPController:
 
         @self.quart_app.route('/<path:path>')
         async def static_file(path: str):
+            if path == 'docs' or path.startswith('docs/'):
+                return await proxy_docs('/' + path)
             if not (
                 os.path.exists(os.path.join(frontend_path, path)) and os.path.isfile(os.path.join(frontend_path, path))
             ):

@@ -28,6 +28,7 @@ import {
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { extractI18nObject } from '@/i18n/I18nProvider';
+import { localDocsHref } from '@/app/infra/docs';
 import { CircleHelp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
@@ -348,7 +349,7 @@ function HomeLayoutInner({ children }: { children: React.ReactNode }) {
                   <>
                     <BreadcrumbItem>
                       <a
-                        href={resolvedHelpLink}
+                        href={localDocsHref(resolvedHelpLink)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-muted-foreground hover:text-foreground transition-colors"

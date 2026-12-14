@@ -8,6 +8,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_ROOT = path.join(ROOT, "dist/public");
 const ORIGIN = "https://langbot.app";
 const BASE_PATH = "/docs";
+// Empty DOCS_LINK_ORIGIN keeps links on the host that served the page.
+const LINK_ORIGIN = process.env.DOCS_LINK_ORIGIN ?? ORIGIN;
 const TEXT_EXTENSIONS = new Set([".html", ".md", ".txt", ".xml", ".json", ".js", ".css"]);
 
 async function collectTextFiles(directory) {
@@ -38,7 +40,7 @@ export async function finalizeBasePath(publicRoot = PUBLIC_ROOT) {
   const sourceUrls = [...originalSitemap.matchAll(/<loc>(https:\/\/langbot\.app\/[^<]+)<\/loc>/g)]
     .map((match) => match[1].replace(/\/$/, ""));
   const replacements = sourceUrls
-    .map((source) => [source, `${ORIGIN}${BASE_PATH}${source.slice(ORIGIN.length)}`])
+    .map((source) => [source, `${LINK_ORIGIN}${BASE_PATH}${source.slice(ORIGIN.length)}`])
     .sort((left, right) => right[0].length - left[0].length);
 
   let changed = 0;
@@ -47,8 +49,8 @@ export async function finalizeBasePath(publicRoot = PUBLIC_ROOT) {
     const before = content;
     for (const [source, destination] of replacements) content = content.replaceAll(source, destination);
     content = content
-      .replaceAll(`${ORIGIN}/sitemap.xml`, `${ORIGIN}${BASE_PATH}/sitemap.xml`)
-      .replaceAll(`${ORIGIN}/sitemap-alternates.xml`, `${ORIGIN}${BASE_PATH}/sitemap-alternates.xml`);
+      .replaceAll(`${ORIGIN}/sitemap.xml`, `${LINK_ORIGIN}${BASE_PATH}/sitemap.xml`)
+      .replaceAll(`${ORIGIN}/sitemap-alternates.xml`, `${LINK_ORIGIN}${BASE_PATH}/sitemap-alternates.xml`);
     content = prefixPublicAssets(content);
     if (content !== before) {
       await writeFile(file, content);
