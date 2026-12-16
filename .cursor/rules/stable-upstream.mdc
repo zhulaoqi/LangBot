@@ -23,4 +23,4 @@ alwaysApply: true
 7. 升级后确认 `pyproject.toml` 是目标正式版本，运行受影响边界的 Core、
    SDK、插件和 Web 验证。
 
-当前稳定基线：`v4.12.2`。
+当前稳定基线：`v4.12.3`。

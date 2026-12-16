@@ -14,6 +14,7 @@ import sqlalchemy.ext.asyncio as sqlalchemy_asyncio
 import sqlalchemy
 
 from . import database
+from .pending_reads import UNGROUPED, read_pending, workspace_lookup
 from .dialect import table_exists_query
 from .write_admission import write_slot
 from ..entity.persistence import base, metadata, model as persistence_model
@@ -160,6 +161,13 @@ class PersistenceMode(enum.StrEnum):
     RELEASE_MIGRATION = 'release_migration'
 
 
+_METADATA_VALUES = workspace_lookup(
+    sqlalchemy.select(metadata.WorkspaceMetadata.key, metadata.WorkspaceMetadata.value),
+    metadata.WorkspaceMetadata.workspace_uuid,
+    metadata.WorkspaceMetadata.key,
+)
+
+
 class PersistenceManager:
     """Persistence module manager"""
 
@@ -190,6 +198,8 @@ class PersistenceManager:
         self.meta = base.Base.metadata
         self.mode = mode
         self._database_url_override = database_url
+        self._oss_scope_engine: sqlalchemy_asyncio.AsyncEngine | None = None
+        self._pending_workspace_reads: dict[tuple, list] = {}
         self._active_transaction: contextvars.ContextVar[ActiveScopedTransaction | None] = contextvars.ContextVar(
             f'langbot_persistence_scope_{id(self)}',
             default=None,
@@ -238,12 +248,7 @@ class PersistenceManager:
             install(engine.sync_engine)
             return
 
-        # Operators apply schema from sql/ by hand. Startup must not create tables
-        # or run Alembic. The explicit release migration command still calls
-        # _initialize_managed_schema.
-        self.ap.logger.info('Automatic schema migration is disabled. Apply scripts in sql/ manually.')
-        if engine.dialect.name == 'postgresql':
-            await self._install_oss_postgres_tenant_scope_if_recorded()
+        await self._initialize_managed_schema()
         await self._database_manager().checkpoint_after_migration()
         await self._enable_sqlite_foreign_keys_after_migration()
         from .resource_urls import install
@@ -337,33 +342,13 @@ class PersistenceManager:
             table_names = await conn.run_sync(lambda sync_conn: set(sqlalchemy.inspect(sync_conn).get_table_names()))
         return not table_names
 
-    async def _install_oss_postgres_tenant_scope_if_recorded(self) -> None:
-        """Attach the OSS tenant setting when a manual schema already recorded it."""
-
-        engine = self.get_db_engine()
-        try:
-            async with engine.connect() as conn:
-                workspace_uuid = await conn.scalar(
-                    sqlalchemy.select(metadata.Metadata.value).where(
-                        metadata.Metadata.key == _OSS_WORKSPACE_METADATA_KEY,
-                    )
-                )
-        except Exception:
-            self.ap.logger.warning('PostgreSQL schema is not ready. Apply sql/ scripts manually, then restart.')
-            return
-        if not isinstance(workspace_uuid, str) or not workspace_uuid.strip():
-            self.ap.logger.warning(
-                'metadata.oss_workspace_uuid is not set. Apply sql/ scripts manually before tenant queries.'
-            )
-            return
-        await self._install_oss_postgres_tenant_scope()
-
     async def _install_oss_postgres_tenant_scope(self) -> None:
         """Default every OSS PostgreSQL transaction to its singleton Workspace."""
-        if getattr(self, '_oss_tenant_scope_listener_installed', False):
+        engine = self.get_db_engine()
+        if self._oss_scope_engine is engine:
             return
 
-        async with self.get_db_engine().connect() as conn:
+        async with engine.connect() as conn:
             workspace_uuid = await conn.scalar(
                 sqlalchemy.select(metadata.Metadata.value).where(
                     metadata.Metadata.key == _OSS_WORKSPACE_METADATA_KEY,
@@ -374,15 +359,16 @@ class PersistenceManager:
                 'PostgreSQL OSS mode requires exactly one local Workspace recorded before tenant RLS is enabled'
             )
         workspace_uuid = workspace_uuid.strip()
+        set_workspace = sqlalchemy.text(f"SELECT set_config('{TENANT_SETTING}', :workspace_uuid, true)")
 
         def set_oss_tenant_scope(conn: sqlalchemy.Connection) -> None:
-            conn.execute(
-                sqlalchemy.text(f"SELECT set_config('{TENANT_SETTING}', :workspace_uuid, true)"),
-                {'workspace_uuid': workspace_uuid},
-            )
+            # A workspace UoW sets this value itself before yielding its session.
+            if conn.get_execution_options().get('langbot_explicit_workspace') == workspace_uuid:
+                return
+            conn.execute(set_workspace, {'workspace_uuid': workspace_uuid})
 
-        sqlalchemy.event.listen(self.get_db_engine().sync_engine, 'begin', set_oss_tenant_scope)
-        self._oss_tenant_scope_listener_installed = True
+        sqlalchemy.event.listen(engine.sync_engine, 'begin', set_oss_tenant_scope)
+        self._oss_scope_engine = engine
 
     async def _enable_sqlite_foreign_keys_after_migration(self) -> None:
         await self._database_manager().enable_foreign_keys_after_migration()
@@ -1823,6 +1809,33 @@ class PersistenceManager:
 
     def push_token_uow(self, token: str) -> TenantUnitOfWork:
         return self._scoped_uow(PersistenceScope.push_token(token))
+
+    def _ledger_read_transaction(self):
+        engine = self.get_db_engine()
+        begin = getattr(self.db, 'ledger_transaction', None)
+        if self._oss_scope_engine is engine and callable(begin):
+            return begin()
+        return engine.begin()
+
+    async def read_workspace_metadata(self, workspace_uuid: str, key: str) -> str | None:
+        """Return the current metadata value inside the caller's scope."""
+        row = await read_pending(self, workspace_uuid, _METADATA_VALUES, key)
+        if row is UNGROUPED:
+            params = {'read_workspace': workspace_uuid, 'read_keys': (key,)}
+            row = (await self.execute_async(_METADATA_VALUES, params)).one_or_none()
+        return row[1] if row is not None else None
+
+    def can_group_workspace_reads(self, workspace_uuid: str) -> bool:
+        """Only independent OSS PostgreSQL reads can share a pending lookup."""
+        if self.mode != PersistenceMode.OSS_COMPAT or getattr(getattr(self, 'db', None), 'name', None) != 'postgresql':
+            return False
+        if self._active_transaction.get() is not None:
+            return False
+        boundary = self._active_scope.get()
+        return boundary is None or (
+            boundary.owner_task is asyncio.current_task()
+            and boundary.scope == PersistenceScope.workspace(workspace_uuid)
+        )
 
     def current_session(self) -> sqlalchemy_asyncio.AsyncSession | None:
         """Return the transaction-bound session for the current task, if any."""

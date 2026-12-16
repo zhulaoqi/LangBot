@@ -1280,6 +1280,7 @@ export type WorkflowStepType =
   | 'knowledge'
   | 'tts'
   | 'asr'
+  | 'convert'
   | 'random'
   | 'code'
   | 'history'
@@ -1566,6 +1567,25 @@ export type {
 } from './monitoring-executions';
 
 /** How long the Workspace keeps assistant conversations and their turn records. */
+export type SearchServiceProvider = 'space' | 'deepseek';
+
+/** Where the Workspace's web search goes; the key is never returned, only `***`. */
+export interface SearchServiceSettings {
+  services: {
+    search: { provider: SearchServiceProvider; api_key: string };
+  };
+}
+
+/** `null` lets Core choose: the instance renderer, else Space when logged in (always Space on Cloud). */
+export type RenderServiceProvider = 'space' | 'custom' | 'off' | null;
+
+/** The renderer the Workspace uses; the token is never returned, only `***`. */
+export interface RenderServiceSettings {
+  services: {
+    render: { provider: RenderServiceProvider; url: string; token: string };
+  };
+}
+
 export interface AssistantRecordSettings {
   /** 0 keeps them until they are deleted. */
   retention_days: number;
@@ -1585,4 +1605,6 @@ export interface AssistantSandboxState {
   running?: boolean;
   size_bytes?: number;
   quota_bytes?: number;
+  /** Cloud: a temporary sandbox whose files are cleared once idle. */
+  ephemeral?: boolean;
 }

@@ -17,7 +17,7 @@ from ..persistence.workspace_metadata import (
 BACKEND_KEY = 'sandbox_backend'
 E2B_KEY = 'sandbox_e2b'
 LIMITS_KEY = 'sandbox_limits'
-SELECTABLE_BACKENDS = ('docker', 'e2b', 'nsjail')
+SELECTABLE_BACKENDS = ('docker', 'e2b', 'nsjail', 'opensandbox')
 
 
 async def get_settings(ap, workspace_uuid: str) -> dict:

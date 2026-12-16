@@ -10,6 +10,8 @@ export type PluginPermissionItem = {
   grantable: boolean;
   domain?: string;
   summary?: string;
+  /** Workspace operations this plugin capability mirrors. */
+  same_as?: string[];
 };
 
 export type PluginPermissionState = {

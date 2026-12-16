@@ -50,6 +50,8 @@ class SandboxAdmissionGrant(pydantic.BaseModel):
     expires_at: dt.datetime
     max_sessions: int
     max_managed_processes: int
+    max_units: int = pydantic.Field(default=1, ge=0, strict=True)
+    custom_scope: bool = pydantic.Field(default=False, strict=True)
 
     model_config = pydantic.ConfigDict(extra="forbid", frozen=True)
 
@@ -151,7 +153,7 @@ class SandboxAdmissionPolicy(pydantic.BaseModel):
     required: bool = False
     logical_session_id: Literal["global"] = "global"
     required_backend: Literal["nsjail", "e2b"] = "nsjail"
-    max_sessions: int = 1
+    max_sessions: int = 16
     max_managed_processes: int = 0
     max_grant_ttl_sec: int = 300
     max_timeout_sec: int = 120
@@ -191,8 +193,8 @@ class SandboxAdmissionPolicy(pydantic.BaseModel):
     @pydantic.field_validator("max_sessions")
     @classmethod
     def validate_session_cap(cls, value: int) -> int:
-        if value < 0 or value > 1:
-            raise ValueError("max_sessions must be between 0 and 1")
+        if not 0 <= value <= 1024:
+            raise ValueError("max_sessions must be between 0 and 1024")
         return value
 
     @pydantic.field_validator("max_managed_processes")
@@ -378,7 +380,7 @@ class BoxSpec(pydantic.BaseModel):
     )
     _workspace_start_pending: bool = pydantic.PrivateAttr(default=False)
     e2b_config: E2BConnectionConfig | None = pydantic.Field(default=None, repr=False)
-    backend: Literal["docker", "nsjail", "e2b", "host"] | None = None
+    backend: Literal["docker", "nsjail", "e2b", "opensandbox", "host"] | None = None
     cmd: str = ""
     workdir: str = DEFAULT_BOX_MOUNT_PATH
     timeout_sec: int = 30
@@ -386,6 +388,7 @@ class BoxSpec(pydantic.BaseModel):
     session_id: str
     # Bound executions must target one Runtime incarnation, never auto-create.
     expected_session_generation: str | None = pydantic.Field(default=None, min_length=1)
+    preserve_existing: bool = False
     env: dict[str, str] = pydantic.Field(default_factory=dict)
     image: str = DEFAULT_BOX_IMAGE
     host_path: str | None = None
