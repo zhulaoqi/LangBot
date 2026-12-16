@@ -45,7 +45,7 @@ CREATE INDEX IF NOT EXISTS ix_langbot_vectors_hnsw_cosine_1536
     ON langbot_vectors USING hnsw ((embedding::vector(1536)) vector_cosine_ops)
     WHERE embedding_dimension = 1536;
 CREATE INDEX IF NOT EXISTS ix_langbot_vectors_hnsw_cosine_2048
-    ON langbot_vectors USING hnsw ((embedding::vector(2048)) vector_cosine_ops)
+    ON langbot_vectors USING hnsw ((embedding::halfvec(2048)) halfvec_cosine_ops)
     WHERE embedding_dimension = 2048;
 CREATE INDEX IF NOT EXISTS ix_langbot_vectors_hnsw_cosine_3072
     ON langbot_vectors USING hnsw ((embedding::halfvec(3072)) halfvec_cosine_ops)
