@@ -15,6 +15,57 @@ from .persistent_state_store import PersistentStateStore, get_persistent_state_s
 from .run_ledger_store import RunLedgerStore
 
 
+def runner_diagnostics(
+    descriptor: RunnerDescriptor, binding: AgentBinding, context: dict[str, typing.Any]
+) -> dict[str, typing.Any]:
+    """Report the negotiated run, without copying prompts, grants, schemas or credentials."""
+    from .config_schema import extract_selected_resources
+
+    apis = context['context']['available_apis']
+    resources = context['resources']
+    policy = binding.resource_policy
+    selected = extract_selected_resources(descriptor, binding.runner_config)
+    requested = {
+        'knowledge_bases': set(selected.get('knowledge_bases', ())) | set(policy.allowed_kb_uuids or ()),
+        'tools': set(policy.allowed_tool_names or ()),
+        'skills': set(policy.allowed_skill_names or ()),
+        'workspace_operations': set(policy.allowed_workspace_operations),
+    }
+    ids = {'tools': 'tool_name', 'skills': 'skill_name', 'knowledge_bases': 'kb_id', 'workspace_operations': 'id'}
+    granted = {}
+    unavailable = {}
+    for kind, key in ids.items():
+        actual = {item[key] for item in resources.get(kind, [])}
+        granted[kind] = len(actual)
+        missing = requested[kind] - actual
+        if missing:
+            unavailable[kind] = len(missing)
+
+    delivery = context['delivery']
+    modes = delivery.get('interactions') or {}
+    interaction = 'disabled'
+    if apis.get('interactions'):
+        if modes.get('field_types') or modes.get('max_actions') or modes.get('action_styles'):
+            interaction = 'native'
+        elif modes.get('text_fallback', True):
+            interaction = 'text_fallback'
+    return {
+        'plugin_version': descriptor.plugin_version,
+        'streaming': delivery['supports_streaming'],
+        'steering': 'turn_boundary' if apis.get('steering_pull') else 'disabled',
+        'interaction': interaction,
+        'checkpoint_resume': apis.get('run_resume', False),
+        'file_output': apis.get('run_outputs', False),
+        'skill_activation': bool(resources.get('skills'))
+        and any(
+            tool.get('tool_type') == 'skill' and tool['tool_name'] == 'activate' and 'call' in tool['operations']
+            for tool in resources.get('tools', [])
+        ),
+        'granted': granted,
+        'unavailable': unavailable,
+    }
+
+
 class AgentRunJournal:
     """Persist run events, transcript records, and state updates."""
 
