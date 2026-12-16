@@ -314,10 +314,7 @@ class PersistenceManager:
             )
         self.ap.logger.info('Using the existing database schema. Startup does not create tables or run Alembic.')
         engine = self.get_db_engine()
-        if engine.dialect.name != 'postgresql':
-            return
-        await self._validate_postgres_tenant_schema(validate_runtime_role=False)
-        if self.mode == PersistenceMode.OSS_COMPAT:
+        if engine.dialect.name == 'postgresql' and self.mode == PersistenceMode.OSS_COMPAT:
             await self._install_oss_postgres_tenant_scope()
 
     async def _initialize_managed_schema(self) -> None:
