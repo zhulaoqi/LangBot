@@ -82,6 +82,7 @@ async def test_initialize_stops_before_runtime_setup_and_retries_at_head(tmp_pat
 
     monkeypatch.setattr(database, 'preregistered_managers', [TestDatabase])
     manager._initialize_managed_schema = AsyncMock()
+    manager._require_manual_schema = AsyncMock()
     manager._enable_sqlite_foreign_keys_after_migration = AsyncMock()
     manager.write_space_model_providers = AsyncMock()
     install = Mock()

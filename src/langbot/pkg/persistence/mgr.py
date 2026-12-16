@@ -248,7 +248,10 @@ class PersistenceManager:
             install(engine.sync_engine)
             return
 
-        await self._initialize_managed_schema()
+        # This fork applies schema by hand through sql/. Startup must not
+        # create tables or run Alembic, including when the revision graph
+        # and the database version differ.
+        await self._require_manual_schema()
         await self._database_manager().checkpoint_after_migration()
         await self._enable_sqlite_foreign_keys_after_migration()
         from .resource_urls import install
@@ -302,8 +305,23 @@ class PersistenceManager:
                 if unlocked is not True:
                     raise RuntimeError('Cloud release migration advisory lock ownership was lost')
 
+    async def _require_manual_schema(self) -> None:
+        """Fail when the operator has not applied the schema. Never migrate it."""
+        if await self._is_empty_schema():
+            raise RuntimeError(
+                'The langbot database has no tables. Apply the scripts in sql/ by hand before starting. '
+                'Startup does not create tables or run Alembic.'
+            )
+        self.ap.logger.info('Using the existing database schema. Startup does not create tables or run Alembic.')
+        engine = self.get_db_engine()
+        if engine.dialect.name != 'postgresql':
+            return
+        await self._validate_postgres_tenant_schema(validate_runtime_role=False)
+        if self.mode == PersistenceMode.OSS_COMPAT:
+            await self._install_oss_postgres_tenant_scope()
+
     async def _initialize_managed_schema(self) -> None:
-        """Create or migrate schema only in OSS and release processes."""
+        """Create or migrate schema only for an explicit release-migration process."""
         release_bootstrap = self.mode == PersistenceMode.RELEASE_MIGRATION and await self._is_empty_schema()
 
         await self.create_tables()

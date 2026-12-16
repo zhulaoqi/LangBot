@@ -142,6 +142,21 @@ async def test_initialize_uses_preprovisioned_sqlite_schema_and_updates_compatib
 
 
 @pytest.mark.asyncio
+async def test_initialize_refuses_an_empty_database_without_creating_schema(tmp_path) -> None:
+    ap = _application(tmp_path)
+    manager = PersistenceManager(ap)
+    manager.create_tables = AsyncMock(side_effect=AssertionError('startup created tables'))
+    manager._run_alembic_migrations = AsyncMock(side_effect=AssertionError('startup ran Alembic'))
+    try:
+        with pytest.raises(RuntimeError, match='does not create tables or run Alembic'):
+            await manager.initialize()
+        manager.create_tables.assert_not_awaited()
+        manager._run_alembic_migrations.assert_not_awaited()
+    finally:
+        await manager.shutdown()
+
+
+@pytest.mark.asyncio
 async def test_initialize_refuses_to_reuse_a_different_runtime_instance_uuid(tmp_path, monkeypatch) -> None:
     ap = _application(tmp_path)
     await _provision_sqlite_schema(ap)
