@@ -4758,7 +4758,12 @@ const ptBR = {
     planUnavailable: 'Indisponível',
     upgradePlan: 'Alterar ou fazer upgrade do plano',
     ossSingletonDescription:
-      'Esta instância auto-hospedada tem um espaço de trabalho e pode incluir vários usuários.',
+      'Esta instância pode ter vários espaços de trabalho. Você só vê aqueles de que participa.',
+    createWorkspace: 'Criar um espaço de trabalho',
+    createWorkspaceDescription:
+      'Crie um espaço do qual você é o proprietário. Outras equipes não veem os bots nem as configurações de plugins.',
+    workspaceNamePlaceholder: 'Por exemplo, Crescimento',
+    createWorkspaceFailed: 'Não foi possível criar o espaço de trabalho',
     cloudManagedDescription:
       'Este espaço de trabalho é hospedado pelo LangBot Cloud.',
     loadFailed: 'Falha ao carregar as informações do espaço de trabalho',

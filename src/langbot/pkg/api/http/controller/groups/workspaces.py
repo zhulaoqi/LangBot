@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import typing
+import uuid
 
 import quart
 
@@ -12,7 +13,7 @@ from ...service.user import AccountExistsLoginRequiredError, ControlPlaneDirecto
 from .....entity.persistence.workspace import Workspace, WorkspaceInvitation, WorkspaceMembership
 from .....entity.persistence.workspace import WorkspaceSource
 from .....workspace.collaboration import WorkspaceMemberView
-from .....workspace.errors import WorkspaceNotFoundError
+from .....workspace.errors import WorkspaceLimitExceededError, WorkspaceNotFoundError
 from .....workspace.invitation_delivery import InvitationDeliveryService
 from .....operation_trace import service as settings_service
 from .. import group
@@ -286,15 +287,38 @@ class WorkspacesRouterGroup(group.RouterGroup):
             accesses = await self.ap.workspace_collaboration_service.list_account_workspaces(account.uuid)
             return self.success(data={'workspaces': [_workspace_payload(access.workspace) for access in accesses]})
 
+        async def create_named_local_workspace(account_uuid: str | None) -> typing.Any:
+            if not isinstance(account_uuid, str) or not account_uuid:
+                return self.http_status(403, 'forbidden', 'An account is required to create a Workspace')
+            body = await quart.request.get_json(silent=True)
+            name = body.get('name') if isinstance(body, dict) else None
+            if not isinstance(name, str) or not name.strip() or len(name.strip()) > 80:
+                return self.http_status(400, 'invalid_request', 'Workspace name is required')
+            try:
+                workspace = await self.ap.workspace_service.create_local_workspace(
+                    name=name.strip(),
+                    slug='ws-' + uuid.uuid4().hex[:12],
+                    created_by_account_uuid=account_uuid,
+                )
+            except WorkspaceLimitExceededError:
+                if getattr(self.ap.workspace_service.policy, 'multi_workspace_enabled', False):
+                    return self.http_status(
+                        409,
+                        'control_plane_required',
+                        'Cloud Workspaces are created by the SaaS control plane',
+                    )
+                return self.http_status(403, 'edition_limit', 'This edition supports one Workspace per instance')
+            return self.success(data={'workspace': _workspace_payload(workspace)})
+
         @self.route('', methods=['POST'], permission=Permission.WORKSPACE_VIEW)
         async def _(request_context: RequestContext) -> typing.Any:
-            if self.ap.workspace_service.policy.multi_workspace_enabled:
-                return self.http_status(
-                    409,
-                    'control_plane_required',
-                    'Cloud Workspaces are created by the SaaS control plane',
-                )
-            return self.http_status(403, 'edition_limit', 'This edition supports one Workspace per instance')
+            return await create_named_local_workspace(request_context.account_uuid)
+
+        @self.route('/local', methods=['POST'], auth_type=group.AuthType.ACCOUNT_TOKEN)
+        async def _(account) -> typing.Any:
+            """Create a local workspace before the account has selected one."""
+
+            return await create_named_local_workspace(getattr(account, 'uuid', None))
 
         @self.route('/current/message-quota', methods=['GET'], permission=Permission.WORKSPACE_VIEW)
         async def _(request_context: RequestContext) -> typing.Any:

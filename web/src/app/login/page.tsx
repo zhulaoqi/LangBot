@@ -195,7 +195,8 @@ export default function Login() {
       return true;
     }
     if (result.status === 'unavailable') {
-      throw new Error('No Workspace is available for this Account');
+      navigate('/workspaces/select?returnTo=%2Fhome', { replace: true });
+      return true;
     }
     navigate('/home');
     return true;

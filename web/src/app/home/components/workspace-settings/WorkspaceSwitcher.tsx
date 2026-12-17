@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Building2, Settings } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Building2, Plus, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -7,7 +7,14 @@ import {
   useCurrentWorkspace,
   useWorkspaceBootstrap,
 } from '@/app/infra/http';
+import CreateWorkspaceForm from '@/app/workspaces/CreateWorkspaceForm';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,6 +49,7 @@ export default function WorkspaceSwitcher({
   const { t } = useTranslation();
   const currentWorkspace = useCurrentWorkspace();
   const workspaces = useWorkspaceBootstrap();
+  const [createOpen, setCreateOpen] = useState(false);
 
   if (!currentWorkspace) return null;
 
@@ -97,6 +105,18 @@ export default function WorkspaceSwitcher({
             </DropdownMenuItem>
           );
         })}
+        {currentWorkspace.workspace.source !== 'cloud_projection' && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="gap-2 px-2"
+              onSelect={() => setCreateOpen(true)}
+            >
+              <Plus className="size-4" />
+              {t('workspace.createWorkspace')}
+            </DropdownMenuItem>
+          </>
+        )}
         {footer && (
           <>
             <DropdownMenuSeparator />
@@ -104,6 +124,14 @@ export default function WorkspaceSwitcher({
           </>
         )}
       </DropdownMenuContent>
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('workspace.createWorkspace')}</DialogTitle>
+          </DialogHeader>
+          <CreateWorkspaceForm />
+        </DialogContent>
+      </Dialog>
     </DropdownMenu>
   );
 }

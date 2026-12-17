@@ -47,20 +47,20 @@ Five fixed roles are available today:
 - **Operator** — handles day-to-day operations.
 - **Viewer** — read-only access.
 
-## Open source: one instance, one Workspace, multiple users
+## Open source: one instance, several local Workspaces
 
-The self-hosted edition is not turning into a multi-Workspace SaaS. One LangBot instance still has one Workspace, but that Workspace can now include several users.
+This deployment can hold several local Workspaces. The first account owns the default Workspace. Later Feishu sign-ins are not added to it automatically; those people accept an invitation or create their own Workspace.
 
-The account created during initialization becomes the Owner. It can invite other people later. When SMTP is configured, LangBot can deliver the invitation by email; otherwise it shows a one-time link that can be shared through a trusted channel.
+Bots, models, processors, and plugin settings belong to the selected Workspace. Plugin code is installed once for the process; each Workspace enables and configures it separately. Vectors for a new knowledge base are stored apart by Workspace. Knowledge bases that already exist in the default Workspace keep their current vectors.
 
-Members still use the familiar LangBot dashboard. The difference is that resource access is checked against both the Workspace and the member's role, rather than treating every signed-in user as a full administrator.
+The account created during initialization is the Owner and can invite other people. When SMTP is configured, LangBot can deliver the invitation by email; otherwise it shows a one-time link. A member only sees Workspaces they were invited to or created.
 
 ## Which edition should you use?
 
 |  | LangBot Cloud | Open-source self-hosted |
 |---|---|---|
 | Deployment | Hosted and maintained by LangBot | You operate the server and data |
-| Workspaces | Own or join multiple | One per instance |
+| Workspaces | Own or join multiple | Create or join several local Workspaces; members only see their own |
 | Members and invitations | Included | Included |
 | Fixed role-based access | Included | Included |
 | Best for | Getting a team running quickly | Private deployment and infrastructure control |

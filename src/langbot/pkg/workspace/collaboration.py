@@ -151,6 +151,25 @@ class WorkspaceCollaborationService:
             expire_on_commit=False,
         )
 
+    async def _membership_workspaces(self, session: AsyncSession, account_uuid: str) -> list[Workspace]:
+        """Return the active workspaces this account can enter, oldest first."""
+
+        statement = (
+            sqlalchemy.select(Workspace)
+            .join(
+                WorkspaceMembership,
+                WorkspaceMembership.workspace_uuid == Workspace.uuid,
+            )
+            .where(
+                Workspace.instance_uuid == self.workspace_service.instance_uuid,
+                Workspace.status == WorkspaceStatus.ACTIVE.value,
+                WorkspaceMembership.account_uuid == account_uuid,
+                WorkspaceMembership.status == MembershipStatus.ACTIVE.value,
+            )
+            .order_by(Workspace.created_at, Workspace.uuid)
+        )
+        return list((await session.scalars(statement)).unique().all())
+
     async def resolve_account_workspace(
         self,
         account_uuid: str,
@@ -177,7 +196,16 @@ class WorkspaceCollaborationService:
             if workspace_uuid is None:
                 if self.policy.multi_workspace_enabled:
                     raise WorkspaceNotFoundError('A Workspace selector is required')
-                workspace = await self.workspace_service.get_singleton_workspace(session=active_session)
+                memberships = await self._membership_workspaces(active_session, account_uuid)
+                if len(memberships) > 1:
+                    raise WorkspaceNotFoundError('A Workspace selector is required')
+                if len(memberships) == 1:
+                    workspace = memberships[0]
+                else:
+                    try:
+                        workspace = await self.workspace_service.get_singleton_workspace(session=active_session)
+                    except WorkspaceInvariantError:
+                        raise WorkspaceNotFoundError('Workspace not found') from None
             else:
                 workspace = await active_session.get(Workspace, workspace_uuid)
                 if (

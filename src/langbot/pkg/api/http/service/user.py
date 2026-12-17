@@ -545,20 +545,8 @@ class UserService:
                             await session.flush()
                             if existing_count == 0:
                                 await self.ap.workspace_service.bootstrap_local_account(account.uuid, session=session)
-                            else:
-                                workspace = await self.ap.workspace_service.ensure_singleton_workspace(session=session)
-                                session.add(
-                                    WorkspaceMembership(
-                                        uuid=str(uuid.uuid4()),
-                                        workspace_uuid=workspace.uuid,
-                                        account_uuid=account.uuid,
-                                        role=MembershipRole.DEVELOPER.value,
-                                        status=MembershipStatus.ACTIVE.value,
-                                        source='local',
-                                        joined_at=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None),
-                                        projection_revision=0,
-                                    )
-                                )
+                            # Later Feishu accounts stay outside every workspace
+                            # until they accept an invitation or create one.
                         identity = FeishuIdentity(
                             open_id=open_id,
                             union_id=profile.get('union_id') or None,

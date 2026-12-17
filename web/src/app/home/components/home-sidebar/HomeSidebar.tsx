@@ -16,7 +16,6 @@ import {
   clearUserInfo,
   getCloudServiceClientSync,
   useCurrentWorkspace,
-  useWorkspaceBootstrap,
 } from '@/app/infra/http';
 import { useTranslation } from 'react-i18next';
 import {
@@ -1901,10 +1900,7 @@ export default function HomeSidebar({
   const { theme, setTheme } = useTheme();
   const { t } = useTranslation();
   const currentWorkspace = useCurrentWorkspace();
-  const workspaces = useWorkspaceBootstrap();
-  const showWorkspaceSwitcher =
-    workspaces.length > 1 ||
-    currentWorkspace?.workspace.source === 'cloud_projection';
+  const showWorkspaceSwitcher = Boolean(currentWorkspace);
   // The account menu lists every settings section the dialog shows, in its order.
   const { navItems: settingsNavItems } = useSettingsNavItems();
   const [settingsOpen, setSettingsOpen] = useState(false);

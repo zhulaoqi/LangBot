@@ -126,16 +126,17 @@ async def test_ensure_singleton_workspace_is_idempotent(workspace_test_context):
         )
 
 
-async def test_create_local_workspace_rejects_second_workspace(workspace_test_context):
+async def test_create_local_workspace_allows_another_local_workspace(workspace_test_context):
     service, session_factory = workspace_test_context
 
-    await service.create_local_workspace(name='First', slug='first')
-    with pytest.raises(WorkspaceLimitExceededError) as exc_info:
-        await service.create_local_workspace(name='Second', slug='second')
+    first = await service.create_local_workspace(name='First', slug='first')
+    second = await service.create_local_workspace(name='Second', slug='second')
+    kept = await service.ensure_singleton_workspace()
 
-    assert exc_info.value.code == 'edition_limit'
+    assert first.uuid != second.uuid
+    assert kept.uuid in {first.uuid, second.uuid}
     async with session_factory() as session:
-        assert await session.scalar(sqlalchemy.select(sqlalchemy.func.count()).select_from(Workspace)) == 1
+        assert await session.scalar(sqlalchemy.select(sqlalchemy.func.count()).select_from(Workspace)) == 2
 
 
 async def test_initial_owner_cannot_be_claimed_by_another_account(workspace_test_context):

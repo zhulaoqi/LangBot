@@ -194,14 +194,15 @@ async def test_fresh_oss_workspace_http_journey_uses_real_sqlite_persistence(
         assert completed_data['wizard_status'] == 'completed'
         assert completed_data['wizard_progress'] is None
 
-        rejected_workspace = await client.post(
+        created_workspace = await client.post(
             '/api/v1/workspaces',
             headers=_authorization(token, workspace_uuid),
             json={'name': 'Second Workspace'},
         )
-        assert rejected_workspace.status_code == 403
-        rejected_data = await rejected_workspace.get_json()
-        assert rejected_data['code'] == 'edition_limit'
+        assert created_workspace.status_code == 200
+        created_data = await created_workspace.get_json()
+        assert created_data['data']['workspace']['name'] == 'Second Workspace'
+        assert created_data['data']['workspace']['uuid'] != workspace_uuid
 
         persisted_wizard_status = await persistence.execute_async(
             sa.select(WorkspaceMetadata.value).where(

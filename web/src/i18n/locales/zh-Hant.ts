@@ -4341,7 +4341,12 @@ const zhHant = {
     planUnavailable: '暫無法使用',
     upgradePlan: '變更或升級方案',
     ossSingletonDescription:
-      '此自行託管的執行個體只有一個工作區，但可包含多位使用者。',
+      '這個執行個體可以有多個工作區。你只能看到自己所屬的工作區。',
+    createWorkspace: '建立工作區',
+    createWorkspaceDescription:
+      '新建一個工作區，你是擁有者。其他團隊看不到這裡的機器人和外掛設定。',
+    workspaceNamePlaceholder: '例如：成長團隊',
+    createWorkspaceFailed: '建立工作區失敗',
     cloudManagedDescription: '此工作區由 LangBot Cloud 代管。',
     loadFailed: '載入工作區資訊失敗',
     members: '成員',

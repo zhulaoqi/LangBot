@@ -27,7 +27,8 @@ export default function FeishuCallbackPage() {
           return;
         }
         if (result.status === 'unavailable') {
-          throw new Error('No Workspace is available for this Account');
+          navigate('/workspaces/select?returnTo=%2Fhome', { replace: true });
+          return;
         }
         navigate('/home', { replace: true });
       })

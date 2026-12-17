@@ -10,6 +10,7 @@ import {
   selectWorkspace,
   useWorkspaceBootstrap,
 } from '@/app/infra/http';
+import CreateWorkspaceForm from '@/app/workspaces/CreateWorkspaceForm';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,6 +42,7 @@ export default function WorkspaceSelectPage() {
   const workspaces = useWorkspaceBootstrap();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
   const [selectingUuid, setSelectingUuid] = useState<string | null>(null);
   const returnTo = safeReturnPath(searchParams.get('returnTo'));
 
@@ -54,7 +56,7 @@ export default function WorkspaceSelectPage() {
       if (result.status === 'ready') {
         navigate(returnTo, { replace: true });
       } else if (result.status === 'unavailable') {
-        setError(true);
+        setShowCreate(true);
       }
     } catch {
       setError(true);
@@ -174,6 +176,28 @@ export default function WorkspaceSelectPage() {
                   </button>
                 );
               })}
+              {(workspaces.length === 0 || showCreate) && (
+                <CreateWorkspaceForm
+                  onCreated={async (workspaceUuid) => {
+                    const result = await selectWorkspace(workspaceUuid);
+                    if (result.status === 'ready') {
+                      navigate(returnTo, { replace: true });
+                      return;
+                    }
+                    setError(true);
+                  }}
+                />
+              )}
+              {workspaces.length > 0 && !showCreate && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setShowCreate(true)}
+                >
+                  {t('workspace.createWorkspace')}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="ghost"

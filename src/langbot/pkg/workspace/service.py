@@ -393,12 +393,14 @@ class WorkspaceService:
         name: str = 'Default Workspace',
         slug: str = 'default',
     ) -> Workspace:
-        """Create or repair the instance's single local workspace and execution state."""
+        """Ensure at least one local workspace exists and repair its execution state.
+
+        Extra local workspaces are left in place. The oldest one remains the
+        startup default used by telemetry.
+        """
 
         async def operation(repository: WorkspaceRepository) -> Workspace:
             workspaces = await repository.list_local_workspaces(self.instance_uuid, for_update=True)
-            if len(workspaces) > 1:
-                raise WorkspaceInvariantError(f'Multiple local workspaces exist for instance {self.instance_uuid!r}')
             if workspaces:
                 workspace = workspaces[0]
             else:
@@ -406,8 +408,10 @@ class WorkspaceService:
                 workspace = self._new_local_workspace(name=name, slug=slug)
                 repository.add_workspace(workspace)
                 await repository.flush()
+                workspaces = [workspace]
 
-            await self._ensure_execution_state(repository, workspace)
+            for item in workspaces:
+                await self._ensure_execution_state(repository, item)
             self.ap._telemetry_default_workspace = workspace.uuid
             return workspace
 
@@ -421,7 +425,7 @@ class WorkspaceService:
         created_by_account_uuid: str | None = None,
         session: AsyncSession | None = None,
     ) -> Workspace:
-        """Create the OSS workspace, enforcing the one-workspace edition limit."""
+        """Create another local workspace and make the account its owner."""
 
         async def operation(repository: WorkspaceRepository) -> Workspace:
             current_count = await repository.count_local_workspaces(self.instance_uuid)
@@ -431,6 +435,7 @@ class WorkspaceService:
                 name=name,
                 slug=slug,
                 created_by_account_uuid=created_by_account_uuid,
+                workspace_uuid=str(uuid.uuid4()),
             )
             repository.add_workspace(workspace)
             await repository.flush()
@@ -563,9 +568,10 @@ class WorkspaceService:
         name: str,
         slug: str,
         created_by_account_uuid: str | None = None,
+        workspace_uuid: str | None = None,
     ) -> Workspace:
         return Workspace(
-            uuid=workspace_uuid_from_instance_id(self.instance_uuid),
+            uuid=workspace_uuid or workspace_uuid_from_instance_id(self.instance_uuid),
             instance_uuid=self.instance_uuid,
             name=name,
             slug=slug,

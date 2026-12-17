@@ -4628,7 +4628,12 @@ const enUS = {
     planUnavailable: 'Unavailable',
     upgradePlan: 'Change or upgrade plan',
     ossSingletonDescription:
-      'This self-hosted instance has one Workspace and can include multiple users.',
+      'This instance can have multiple Workspaces. You only see the ones you belong to.',
+    createWorkspace: 'Create a Workspace',
+    createWorkspaceDescription:
+      'Create a Workspace you own. Other teams cannot see its bots or plugin settings.',
+    workspaceNamePlaceholder: 'For example, Growth',
+    createWorkspaceFailed: 'Could not create the Workspace',
     cloudManagedDescription: 'This Workspace is hosted by LangBot Cloud.',
     loadFailed: 'Failed to load Workspace information',
     members: 'Members',

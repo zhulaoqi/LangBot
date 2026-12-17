@@ -2630,6 +2630,16 @@ export class BackendClient extends BaseHttpClient {
     return this.get('/api/v1/workspaces', undefined, { skipWorkspace: true });
   }
 
+  public createLocalWorkspace(
+    name: string,
+  ): Promise<{ workspace: Workspace }> {
+    return this.post(
+      '/api/v1/workspaces/local',
+      { name },
+      { skipWorkspace: true },
+    );
+  }
+
   public getCurrentWorkspace(): Promise<CurrentWorkspace> {
     return this.get('/api/v1/workspaces/current');
   }

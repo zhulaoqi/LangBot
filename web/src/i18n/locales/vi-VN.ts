@@ -4605,7 +4605,12 @@ const viVN = {
     planUnavailable: 'Không khả dụng',
     upgradePlan: 'Đổi hoặc nâng cấp gói',
     ossSingletonDescription:
-      'Phiên bản tự lưu trữ này có một không gian làm việc và có thể gồm nhiều người dùng.',
+      'Phiên bản này có thể có nhiều không gian làm việc. Bạn chỉ thấy không gian mình thuộc về.',
+    createWorkspace: 'Tạo không gian làm việc',
+    createWorkspaceDescription:
+      'Tạo một không gian do bạn sở hữu. Nhóm khác không thấy bot và cấu hình plugin ở đây.',
+    workspaceNamePlaceholder: 'Ví dụ: Nhóm tăng trưởng',
+    createWorkspaceFailed: 'Không tạo được không gian làm việc',
     cloudManagedDescription:
       'Không gian làm việc này được LangBot Cloud lưu trữ.',
     loadFailed: 'Không thể tải thông tin không gian làm việc',

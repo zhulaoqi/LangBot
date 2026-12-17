@@ -5,11 +5,12 @@ from langbot.pkg.workspace.policy import (
 )
 
 
-def test_open_source_policy_is_single_workspace() -> None:
+def test_open_source_policy_allows_many_local_workspaces() -> None:
     policy = open_core_workspace_policy()
 
-    assert policy.workspace_limit == 1
+    assert policy.workspace_limit == 100
     assert policy.multi_workspace_enabled is False
+    assert policy.invitations_enabled is True
 
 
 def test_cloud_policy_is_not_exported_as_the_default_policy() -> None:

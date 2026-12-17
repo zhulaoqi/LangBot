@@ -4646,7 +4646,12 @@ const jaJP = {
     planUnavailable: '利用できません',
     upgradePlan: 'プランの変更・アップグレード',
     ossSingletonDescription:
-      'このセルフホストインスタンスには1つのワークスペースがあり、複数のユーザーを追加できます。',
+      'このインスタンスには複数のワークスペースを置けます。所属しているものだけが表示されます。',
+    createWorkspace: 'ワークスペースを作成',
+    createWorkspaceDescription:
+      '自分が所有者になるワークスペースを作成します。他のチームからはボットやプラグイン設定は見えません。',
+    workspaceNamePlaceholder: '例：グロースチーム',
+    createWorkspaceFailed: 'ワークスペースを作成できませんでした',
     cloudManagedDescription:
       'このワークスペースは LangBot Cloud でホストされています。',
     loadFailed: 'ワークスペース情報の読み込みに失敗しました',

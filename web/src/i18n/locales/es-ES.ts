@@ -4708,7 +4708,12 @@ const esES = {
     planUnavailable: 'No disponible',
     upgradePlan: 'Cambiar o mejorar el plan',
     ossSingletonDescription:
-      'Esta instancia autoalojada tiene un espacio de trabajo y puede incluir varios usuarios.',
+      'Esta instancia puede tener varios espacios de trabajo. Solo ves aquellos a los que perteneces.',
+    createWorkspace: 'Crear un espacio de trabajo',
+    createWorkspaceDescription:
+      'Crea un espacio del que eres propietario. Los demás equipos no ven sus bots ni la configuración de plugins.',
+    workspaceNamePlaceholder: 'Por ejemplo, Crecimiento',
+    createWorkspaceFailed: 'No se pudo crear el espacio de trabajo',
     cloudManagedDescription:
       'Este espacio de trabajo está alojado en LangBot Cloud.',
     loadFailed: 'Error al cargar la información del espacio de trabajo',

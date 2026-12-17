@@ -4526,7 +4526,12 @@ const thTH = {
     planUnavailable: 'ไม่พร้อมใช้งาน',
     upgradePlan: 'เปลี่ยนหรืออัปเกรดแผน',
     ossSingletonDescription:
-      'อินสแตนซ์แบบโฮสต์เองนี้มีหนึ่งพื้นที่ทำงานและมีผู้ใช้ได้หลายคน',
+      'อินสแตนซ์นี้มีได้หลายพื้นที่ทำงาน คุณเห็นเฉพาะพื้นที่ที่คุณอยู่',
+    createWorkspace: 'สร้างพื้นที่ทำงาน',
+    createWorkspaceDescription:
+      'สร้างพื้นที่ทำงานที่คุณเป็นเจ้าของ ทีมอื่นจะไม่เห็นบอทและการตั้งค่าปลั๊กอิน',
+    workspaceNamePlaceholder: 'เช่น ทีมการเติบโต',
+    createWorkspaceFailed: 'สร้างพื้นที่ทำงานไม่สำเร็จ',
     cloudManagedDescription: 'พื้นที่ทำงานนี้โฮสต์โดย LangBot Cloud',
     loadFailed: 'โหลดข้อมูลพื้นที่ทำงานไม่สำเร็จ',
     members: 'สมาชิก',

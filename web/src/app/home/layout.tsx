@@ -144,7 +144,12 @@ export default function HomeLayout({
           return false;
         }
         if (result.status === 'unavailable') {
-          throw new Error('No Workspace is available for this Account');
+          const returnTo = `${location.pathname}${searchWithoutWorkspace}`;
+          navigate(
+            `/workspaces/select?returnTo=${encodeURIComponent(returnTo)}`,
+            { replace: true },
+          );
+          return false;
         }
         await initializeSystemInfo({ throwOnError: true });
         if (linkedWorkspaceUuid) {

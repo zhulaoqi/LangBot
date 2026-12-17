@@ -4347,7 +4347,12 @@ const zhHans = {
     planUnavailable: '暂不可用',
     upgradePlan: '切换或升级计划',
     ossSingletonDescription:
-      '当前自托管实例只有一个工作区，但可以包含多个用户。',
+      '这个实例可以有多个工作区。你只能看到自己所属的工作区。',
+    createWorkspace: '创建工作区',
+    createWorkspaceDescription:
+      '新建一个工作区，你是所有者。其他团队看不到这里的机器人和插件配置。',
+    workspaceNamePlaceholder: '例如：增长团队',
+    createWorkspaceFailed: '创建工作区失败',
     cloudManagedDescription: '此工作区托管于 LangBot Cloud。',
     loadFailed: '加载工作区信息失败',
     members: '成员',

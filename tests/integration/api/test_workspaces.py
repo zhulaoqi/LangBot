@@ -655,12 +655,50 @@ async def test_workspace_selector_and_path_cannot_escape_membership(workspace_ap
     assert (await path_response.get_json())['code'] == 'resource_not_found'
 
 
-async def test_oss_rejects_second_workspace(workspace_api):
-    _, client, _, owner_token = workspace_api
+async def test_oss_can_create_another_local_workspace(workspace_api):
+    application, client, engine, owner_token = workspace_api
 
     response = await client.post('/api/v1/workspaces', headers=_auth(owner_token), json={'name': 'Second'})
-    assert response.status_code == 403
-    assert (await response.get_json())['code'] == 'edition_limit'
+    assert response.status_code == 200
+    created = (await response.get_json())['data']['workspace']
+    assert created['name'] == 'Second'
+    assert created['source'] == 'local'
+
+    listed = await client.get('/api/v1/workspaces', headers=_auth(owner_token))
+    names = {item['name'] for item in (await listed.get_json())['data']['workspaces']}
+    assert names == {'Default Workspace', 'Second'}
+
+    outsider = application.user_service._new_account('outsider@example.com', 'not-a-login-hash')
+    async with engine.begin() as connection:
+        await connection.execute(
+            sqlalchemy.insert(User).values(
+                uuid=outsider.uuid,
+                user=outsider.user,
+                normalized_email=outsider.normalized_email,
+                password=outsider.password,
+                account_type='local',
+                status='active',
+                source='local',
+                projection_revision=0,
+            )
+        )
+    outsider_token = await application.user_service.generate_jwt_token(outsider)
+    hidden = await client.get('/api/v1/workspaces/current', headers=_auth(outsider_token, created['uuid']))
+    assert hidden.status_code == 404
+
+    own = await client.post(
+        '/api/v1/workspaces/local',
+        headers=_auth(outsider_token),
+        json={'name': 'Outsider Team'},
+    )
+    assert own.status_code == 200
+    own_uuid = (await own.get_json())['data']['workspace']['uuid']
+    assert own_uuid not in {created['uuid']}
+    selected = await client.get('/api/v1/workspaces/current', headers=_auth(outsider_token, own_uuid))
+    assert selected.status_code == 200
+    assert (await selected.get_json())['data']['membership']['role'] == 'owner'
+    still_hidden = await client.get('/api/v1/workspaces/current', headers=_auth(outsider_token, created['uuid']))
+    assert still_hidden.status_code == 404
 
 
 async def test_jwt_uses_account_uuid_and_disabled_account_is_rejected(workspace_api):

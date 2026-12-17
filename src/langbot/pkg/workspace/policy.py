@@ -7,9 +7,15 @@ from .errors import WorkspaceLimitExceededError
 
 @dataclass(frozen=True, slots=True)
 class SingleWorkspacePolicy:
-    """OSS edition policy: one local workspace with unrestricted membership count."""
+    """Local edition policy: many local workspaces, with invitations and roles.
 
-    workspace_limit: int = 1
+    ``multi_workspace_enabled`` stays false on purpose. That flag is the Cloud
+    signal which demands a directory projection this process does not have.
+    A missing ``X-Workspace-Id`` still resolves an account that belongs to
+    exactly one workspace. Several memberships require the selector.
+    """
+
+    workspace_limit: int = 100
     members_enabled: bool = True
     invitations_enabled: bool = True
     fixed_rbac_enabled: bool = True
