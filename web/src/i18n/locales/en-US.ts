@@ -4685,6 +4685,7 @@ const enUS = {
     logoutAndReturn: 'Sign out and return to this invitation',
     switchAccount: 'Switch account',
     registerAndAccept: 'Create account and accept',
+    joinWithFeishu: 'Sign in with Feishu and join',
     alreadyHaveAccount: 'I already have an account',
     confirmPassword: 'Confirm password',
     passwordMinimum: 'Password must contain at least 8 characters.',

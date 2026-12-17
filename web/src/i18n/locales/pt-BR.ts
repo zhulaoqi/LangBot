@@ -4816,6 +4816,7 @@ const ptBR = {
     logoutAndReturn: 'Sair e voltar para este convite',
     switchAccount: 'Trocar de conta',
     registerAndAccept: 'Criar conta e aceitar',
+    joinWithFeishu: 'Entrar com o Feishu e participar',
     alreadyHaveAccount: 'Já tenho uma conta',
     confirmPassword: 'Confirmar senha',
     passwordMinimum: 'A senha deve ter pelo menos 8 caracteres.',

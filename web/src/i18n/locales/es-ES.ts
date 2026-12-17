@@ -4768,6 +4768,7 @@ const esES = {
     logoutAndReturn: 'Cerrar sesión y volver a esta invitación',
     switchAccount: 'Cambiar de cuenta',
     registerAndAccept: 'Crear cuenta y aceptar',
+    joinWithFeishu: 'Iniciar sesión con Feishu y unirse',
     alreadyHaveAccount: 'Ya tengo una cuenta',
     confirmPassword: 'Confirmar contraseña',
     passwordMinimum: 'La contraseña debe tener al menos 8 caracteres.',

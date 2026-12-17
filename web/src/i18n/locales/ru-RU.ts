@@ -4719,6 +4719,7 @@ const ruRU = {
     logoutAndReturn: 'Выйти и вернуться к этому приглашению',
     switchAccount: 'Сменить аккаунт',
     registerAndAccept: 'Создать аккаунт и принять',
+    joinWithFeishu: 'Войти через Feishu и присоединиться',
     alreadyHaveAccount: 'У меня уже есть аккаунт',
     confirmPassword: 'Подтвердите пароль',
     passwordMinimum: 'Пароль должен содержать не менее 8 символов.',

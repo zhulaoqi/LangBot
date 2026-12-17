@@ -647,7 +647,7 @@ class UserRouterGroup(group.RouterGroup):
             cloud_mode = getattr(getattr(self.ap, 'deployment', None), 'mode', 'oss') == 'cloud'
             if cloud_mode:
                 capabilities['password_login_enabled'] = False
-            capabilities['authenticated_invitation_acceptance_enabled'] = cloud_mode
+            capabilities['authenticated_invitation_acceptance_enabled'] = True
             capabilities['invitation_registration_enabled'] = not cloud_mode
             if space_dedicated_members_enabled(self.ap):
                 # Dedicated Cloud instances always offer LangBot Account login,

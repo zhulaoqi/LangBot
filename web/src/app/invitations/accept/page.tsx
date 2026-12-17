@@ -92,6 +92,7 @@ export default function AcceptInvitationPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showRegistration, setShowRegistration] = useState(false);
   const [invitationRegistrationEnabled, setInvitationRegistrationEnabled] =
     useState(false);
   const [invitationCapabilitiesLoaded, setInvitationCapabilitiesLoaded] =
@@ -202,7 +203,15 @@ export default function AcceptInvitationPage() {
       const apiError = error as { code?: string; msg?: string };
       if (apiError.code === 'account_exists_login_required') {
         setStatus('ready');
+        setShowRegistration(false);
         setErrorMessage(t('workspace.existingAccountLoginRequired'));
+        return;
+      }
+      if (
+        registration === undefined &&
+        apiError.code === 'invitation_email_mismatch'
+      ) {
+        loginWithFeishu();
         return;
       }
       setErrorMessage(
@@ -245,14 +254,14 @@ export default function AcceptInvitationPage() {
     });
   }
 
-  function logoutAndReturn() {
+  function loginWithFeishu() {
     if (token) setPendingInvitationToken(token);
     clearUserInfo();
     if (typeof window !== 'undefined') {
       localStorage.removeItem('token');
       localStorage.removeItem('userEmail');
+      window.location.assign('/api/v1/user/feishu/start');
     }
-    navigate('/login?invitation=1', { replace: true });
   }
 
   function returnToLogin() {
@@ -346,15 +355,27 @@ export default function AcceptInvitationPage() {
                   {t('workspace.acceptInvitation')}
                 </Button>
               ) : hasLoginToken ? (
-                <div className="space-y-3">
-                  <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
-                    {t('workspace.authenticatedInvitationNotice')}
-                  </div>
-                  <Button className="w-full" onClick={logoutAndReturn}>
-                    {t('workspace.logoutAndReturn')}
+                <Button className="w-full" onClick={loginWithFeishu}>
+                  {t('workspace.joinWithFeishu')}
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    className="w-full"
+                    onClick={loginWithFeishu}
+                  >
+                    {t('workspace.joinWithFeishu')}
                   </Button>
-                </div>
-              ) : invitationRegistrationEnabled ? (
+                  {invitationRegistrationEnabled && !showRegistration && (
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => setShowRegistration(true)}
+                    >
+                      {t('workspace.registerAndAccept')}
+                    </Button>
+                  )}
+                  {invitationRegistrationEnabled && showRegistration && (
                 <>
                   <div className="space-y-2">
                     <label
@@ -437,13 +458,8 @@ export default function AcceptInvitationPage() {
                     {t('workspace.registerAndAccept')}
                   </Button>
                 </>
-              ) : (
-                <Button
-                  className="w-full"
-                  onClick={() => navigate('/login?invitation=1&auto=space')}
-                >
-                  {t('common.loginWithSpace')}
-                </Button>
+                  )}
+                </>
               )}
             </div>
           )}

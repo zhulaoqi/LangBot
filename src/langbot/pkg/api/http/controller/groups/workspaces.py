@@ -643,12 +643,6 @@ class InvitationsRouterGroup(group.RouterGroup):
 
             authorization = quart.request.headers.get('Authorization', '')
             if authorization.startswith('Bearer '):
-                if getattr(getattr(self.ap, 'deployment', None), 'mode', 'oss') != 'cloud':
-                    return self.http_status(
-                        409,
-                        'invitation_logout_required',
-                        'Sign out before creating the invited local Account',
-                    )
                 try:
                     account = await self.ap.user_service.get_authenticated_account(
                         authorization.removeprefix('Bearer ')

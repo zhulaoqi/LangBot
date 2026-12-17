@@ -4393,6 +4393,7 @@ const zhHant = {
     logoutAndReturn: '登出並返回此邀請',
     switchAccount: '切換帳號',
     registerAndAccept: '建立帳號並接受',
+    joinWithFeishu: '使用飛書登入並加入',
     alreadyHaveAccount: '我已有帳號',
     confirmPassword: '確認密碼',
     passwordMinimum: '密碼至少需要 8 個字元。',

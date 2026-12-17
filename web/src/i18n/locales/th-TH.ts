@@ -4581,6 +4581,7 @@ const thTH = {
     logoutAndReturn: 'ออกจากระบบและกลับมาที่คำเชิญนี้',
     switchAccount: 'สลับบัญชี',
     registerAndAccept: 'สร้างบัญชีและยอมรับ',
+    joinWithFeishu: 'เข้าสู่ระบบด้วย Feishu แล้วเข้าร่วม',
     alreadyHaveAccount: 'ฉันมีบัญชีอยู่แล้ว',
     confirmPassword: 'ยืนยันรหัสผ่าน',
     passwordMinimum: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',

@@ -4663,6 +4663,7 @@ const viVN = {
     logoutAndReturn: 'Đăng xuất và quay lại lời mời này',
     switchAccount: 'Chuyển tài khoản',
     registerAndAccept: 'Tạo tài khoản và chấp nhận',
+    joinWithFeishu: 'Đăng nhập Feishu và tham gia',
     alreadyHaveAccount: 'Tôi đã có tài khoản',
     confirmPassword: 'Xác nhận mật khẩu',
     passwordMinimum: 'Mật khẩu phải có ít nhất 8 ký tự.',

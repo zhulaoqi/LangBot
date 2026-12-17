@@ -5,6 +5,9 @@ import { toast } from 'sonner';
 import {
   beginAuthenticatedSession,
   bootstrapWorkspaceSession,
+  clearPendingInvitationToken,
+  getPendingInvitationToken,
+  httpClient,
 } from '@/app/infra/http';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
@@ -20,7 +23,18 @@ export default function FeishuCallbackPage() {
       return;
     }
     beginAuthenticatedSession(token);
-    bootstrapWorkspaceSession()
+    const invitationToken = getPendingInvitationToken();
+    const acceptInvitation = invitationToken
+      ? httpClient.acceptWorkspaceInvitation(invitationToken).then((invitation) => {
+          if (invitation.token) {
+            beginAuthenticatedSession(invitation.token);
+          }
+          clearPendingInvitationToken();
+          return invitation.workspace_uuid;
+        })
+      : Promise.resolve(undefined);
+    acceptInvitation
+      .then((preferredWorkspaceUuid) => bootstrapWorkspaceSession({ preferredWorkspaceUuid }))
       .then((result) => {
         if (result.status === 'selection-required') {
           navigate('/workspaces/select?returnTo=%2Fhome', { replace: true });
@@ -32,7 +46,15 @@ export default function FeishuCallbackPage() {
         }
         navigate('/home', { replace: true });
       })
-      .catch(() => {
+      .catch((error: { code?: string }) => {
+        if (invitationToken) {
+          const code = error?.code;
+          const path = code
+            ? `/invitations/accept?error=${encodeURIComponent(code)}`
+            : '/invitations/accept';
+          navigate(path, { replace: true });
+          return;
+        }
         toast.error(t('common.feishuLoginFailed'));
         navigate('/login?feishu_error=1', { replace: true });
       });

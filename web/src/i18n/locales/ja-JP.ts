@@ -4704,6 +4704,7 @@ const jaJP = {
     logoutAndReturn: 'ログアウトしてこの招待に戻る',
     switchAccount: 'アカウントを切り替える',
     registerAndAccept: 'アカウントを作成して承認',
+    joinWithFeishu: 'Feishu でログインして参加',
     alreadyHaveAccount: 'アカウントを持っています',
     confirmPassword: 'パスワードを確認',
     passwordMinimum: 'パスワードは8文字以上にしてください。',

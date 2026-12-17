@@ -4399,6 +4399,7 @@ const zhHans = {
     logoutAndReturn: '退出并返回此邀请',
     switchAccount: '切换账号',
     registerAndAccept: '创建账户并接受',
+    joinWithFeishu: '使用飞书登录并加入',
     alreadyHaveAccount: '我已有账户',
     confirmPassword: '确认密码',
     passwordMinimum: '密码至少需要 8 个字符。',

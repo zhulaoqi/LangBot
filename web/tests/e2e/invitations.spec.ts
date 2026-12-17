@@ -191,6 +191,7 @@ test('an OAuth-only OSS instance registers the invited email with a local passwo
   await expect(
     page.getByRole('button', { name: 'Login with LangBot Account' }),
   ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Create account and accept' }).click();
   await expect(page.locator('#invite-email')).toHaveValue('');
   await expect(page.getByTestId('invitation-email-hint')).toContainText(
     'i***@example.com',
@@ -238,7 +239,7 @@ test('an OAuth-only OSS instance registers the invited email with a local passwo
   expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull();
 });
 
-test('an authenticated OSS invitation requires logout before registration', async ({
+test('a signed-in account that cannot accept directly joins with Feishu', async ({
   page,
 }) => {
   await installLangBotApiMocks(page, {
@@ -271,18 +272,9 @@ test('an authenticated OSS invitation requires logout before registration', asyn
   });
 
   await page.goto('/invitations/accept#token=logout-invitation');
-  await expect(
-    page.getByText(
-      'Sign out first, then sign in with the invited account. Your invitation will be preserved.',
-    ),
-  ).toBeVisible();
-  await page
-    .getByRole('button', {
-      name: 'Sign out and return to this invitation',
-    })
-    .click();
+  await page.getByRole('button', { name: 'Sign in with Feishu and join' }).click();
 
-  await expect(page).toHaveURL(/\/login\?invitation=1$/);
+  await expect(page).toHaveURL(/\/api\/v1\/user\/feishu\/start$/);
   expect(
     await page.evaluate(() => ({
       token: localStorage.getItem('token'),

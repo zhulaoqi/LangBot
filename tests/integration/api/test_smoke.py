@@ -305,7 +305,7 @@ class TestUserInitEndpoint:
         data = await response.get_json()
         assert data['data'] == {
             'initialized': True,
-            'authenticated_invitation_acceptance_enabled': False,
+            'authenticated_invitation_acceptance_enabled': True,
             'invitation_registration_enabled': True,
             'password_login_enabled': True,
             'space_login_enabled': False,
@@ -356,7 +356,7 @@ class TestUserInitEndpoint:
         data = await response.get_json()
         assert data['data'] == {
             'initialized': True,
-            'authenticated_invitation_acceptance_enabled': False,
+            'authenticated_invitation_acceptance_enabled': True,
             'invitation_registration_enabled': True,
             'password_login_enabled': False,
             'space_login_enabled': True,

@@ -606,7 +606,7 @@ async def test_workspace_member_list_returns_display_name_and_email(workspace_ap
     assert members[0]['email'] == 'owner@example.com'
 
 
-async def test_oss_invitation_accept_requires_logout_before_registration(workspace_api):
+async def test_oss_invitation_accept_uses_the_signed_in_account(workspace_api):
     _, client, _, owner_token = workspace_api
 
     response = await client.post(
@@ -615,8 +615,8 @@ async def test_oss_invitation_accept_requires_logout_before_registration(workspa
         json={'token': 'lbi_pending-invitation'},
     )
 
-    assert response.status_code == 409
-    assert (await response.get_json())['code'] == 'invitation_logout_required'
+    assert response.status_code == 400
+    assert (await response.get_json())['code'] == 'invitation_invalid'
 
 
 async def test_invalid_bearer_on_cloud_invitation_is_authentication_failure(workspace_api):
