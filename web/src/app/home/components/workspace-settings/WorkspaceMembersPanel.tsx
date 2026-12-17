@@ -37,6 +37,7 @@ import type {
   WorkspaceRole,
 } from '@/app/infra/entities/workspace';
 import { backendClient, systemInfo } from '@/app/infra/http';
+import { copyToClipboard } from '@/app/utils/clipboard';
 import {
   PanelBody,
   SettingsGroup,
@@ -139,8 +140,12 @@ export default function WorkspaceMembersPanel({ active }: { active: boolean }) {
 
   async function copyInvitationLink() {
     if (!oneTimeInviteLink) return;
-    await navigator.clipboard.writeText(oneTimeInviteLink);
-    toast.success(t('workspace.invitationCopied'));
+    const copied = await copyToClipboard(oneTimeInviteLink);
+    if (copied) {
+      toast.success(t('workspace.invitationCopied'));
+      return;
+    }
+    toast.error(t('common.copyFailed'));
   }
 
   async function updateMemberRole(
