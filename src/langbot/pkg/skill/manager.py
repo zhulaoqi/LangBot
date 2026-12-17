@@ -40,18 +40,25 @@ class SkillManager:
         )
 
     async def initialize(self):
+        service = self.ap.workspace_service
+        list_bindings = getattr(service, 'list_active_execution_bindings', None)
         try:
-            binding = await self.ap.workspace_service.get_execution_binding()
+            if callable(list_bindings):
+                found = await list_bindings()
+                bindings = found if isinstance(found, list) else []
+            else:
+                bindings = [await service.get_execution_binding()]
         except Exception:
-            self.ap.logger.info('No unambiguous Workspace binding; skill caches will load on demand.')
+            self.ap.logger.info('Workspace bindings are unavailable; skill caches will load on demand.')
             return
-        await self.reload_skills(
-            ExecutionContext(
-                instance_uuid=binding.instance_uuid,
-                workspace_uuid=binding.workspace_uuid,
-                placement_generation=binding.placement_generation,
+        for binding in bindings:
+            await self.reload_skills(
+                ExecutionContext(
+                    instance_uuid=binding.instance_uuid,
+                    workspace_uuid=binding.workspace_uuid,
+                    placement_generation=binding.placement_generation,
+                )
             )
-        )
 
     async def reload_skills(self, context: TenantContext) -> None:
         execution_context = self._execution_context(context)

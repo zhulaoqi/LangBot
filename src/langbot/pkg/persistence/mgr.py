@@ -377,10 +377,11 @@ class PersistenceManager:
         set_workspace = sqlalchemy.text(f"SELECT set_config('{TENANT_SETTING}', :workspace_uuid, true)")
 
         def set_oss_tenant_scope(conn: sqlalchemy.Connection) -> None:
-            # A workspace UoW sets this value itself before yielding its session.
-            if conn.get_execution_options().get('langbot_explicit_workspace') == workspace_uuid:
-                return
-            conn.execute(set_workspace, {'workspace_uuid': workspace_uuid})
+            # Honor whichever Workspace the unit of work selected. Only connections
+            # with no explicit scope fall back to the recorded default.
+            explicit = conn.get_execution_options().get('langbot_explicit_workspace')
+            selected = explicit.strip() if isinstance(explicit, str) and explicit.strip() else workspace_uuid
+            conn.execute(set_workspace, {'workspace_uuid': selected})
 
         sqlalchemy.event.listen(engine.sync_engine, 'begin', set_oss_tenant_scope)
         self._oss_scope_engine = engine

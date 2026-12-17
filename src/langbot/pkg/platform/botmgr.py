@@ -3536,10 +3536,14 @@ class PlatformManager:
         # request/runtime context instead of guessing among Workspaces.
         if not self.websocket_proxy_bots:
             try:
-                binding = await self.ap.workspace_service.get_execution_binding()
+                bindings = await self.ap.workspace_service.list_active_execution_bindings()
             except Exception:
-                pass
-            else:
+                bindings = []
+            for binding in bindings:
+                try:
+                    await self.ap.workspace_service.get_local_execution_binding(binding.workspace_uuid)
+                except Exception:
+                    continue
                 await self.get_websocket_proxy_bot(
                     ExecutionContext(
                         instance_uuid=binding.instance_uuid,
