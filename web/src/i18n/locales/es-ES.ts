@@ -2771,8 +2771,7 @@ const esES = {
     webhookUrlHintEither:
       'Usa cualquiera de las dos URL anteriores en la configuración de tu plataforma',
     webhookSaasHint:
-      'Webhook requiere un dominio accesible públicamente. LangBot Cloud proporciona un punto de acceso público listo para usar para tu Bot.',
-    webhookSaasLink: 'Más información sobre LangBot Cloud',
+      'Las llamadas dentro del clúster no necesitan un dominio público. Solo hace falta una dirección accesible cuando una plataforma externa llama de vuelta a este servicio.',
     adapterCategory: {
       popular: 'Populares',
       china: 'China',

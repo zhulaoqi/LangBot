@@ -2739,8 +2739,7 @@ const jaJP = {
     webhookUrlHintEither:
       '上記の2つのURLのいずれかをプラットフォーム設定に使用してください',
     webhookSaasHint:
-      'Webhook には公開アクセス可能なドメインが必要です。LangBot Cloud では、ボット用のパブリックエンドポイントをすぐにご利用いただけます。',
-    webhookSaasLink: 'LangBot Cloud の詳細はこちら',
+      'クラスタ内からの呼び出しに公開ドメインは不要です。外部プラットフォームがこのサービスへコールバックする場合だけ、到達できるアドレスが必要です。',
     adapterCategory: {
       popular: '人気',
       china: '中国',

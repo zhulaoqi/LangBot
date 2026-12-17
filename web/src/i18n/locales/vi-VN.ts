@@ -2718,8 +2718,7 @@ const viVN = {
     webhookUrlHintEither:
       'Sử dụng một trong hai URL trên trong cấu hình nền tảng của bạn',
     webhookSaasHint:
-      'Webhook yêu cầu một tên miền có thể truy cập công khai. LangBot Cloud cung cấp điểm cuối công khai sẵn sàng sử dụng cho Bot của bạn.',
-    webhookSaasLink: 'Tìm hiểu thêm về LangBot Cloud',
+      'Lời gọi trong cụm không cần tên miền công khai. Chỉ khi nền tảng bên ngoài gọi lại dịch vụ này mới cần địa chỉ mà bên kia truy cập được.',
     adapterCategory: {
       popular: 'Phổ biến',
       china: 'Trung Quốc',

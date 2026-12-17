@@ -279,15 +279,7 @@ function WebhookUrlField({
         <div className="mt-1 flex max-w-full min-w-0 items-start gap-2.5 rounded-md border border-border/60 bg-muted/40 px-3 py-2.5">
           <Globe className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
           <p className="text-sm leading-relaxed break-words text-muted-foreground">
-            {t('bots.webhookSaasHint')}{' '}
-            <a
-              href="https://space.langbot.app/cloud?utm_source=local_webui&utm_medium=webhook_alert&utm_campaign=saas_conversion"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary underline-offset-4 hover:underline font-medium"
-            >
-              {t('bots.webhookSaasLink')}
-            </a>
+            {t('bots.webhookSaasHint')}
           </p>
         </div>
       )}

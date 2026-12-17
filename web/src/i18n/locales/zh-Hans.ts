@@ -2564,8 +2564,7 @@ const zhHans = {
       '点击输入框自动全选，然后按 Ctrl+C (Mac: Cmd+C) 复制，或点击右侧按钮',
     webhookUrlHintEither: '以上两个地址任选其一填入平台配置即可',
     webhookSaasHint:
-      'Webhook 需要公网可访问的域名。LangBot Cloud 为你的机器人提供开箱即用的公网地址。',
-    webhookSaasLink: '了解 LangBot Cloud',
+      '集群内调用不需要公网域名。只有外部平台要回调本服务时，才需要对方能访问的地址。',
     adapterCategory: {
       popular: '热门',
       china: '中国',
