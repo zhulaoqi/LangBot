@@ -42,16 +42,15 @@ def _manager(edition: str, *, multi_workspace_enabled: bool, workspace_uuids: li
 
 class TestWriteSpaceModelProviders:
     @pytest.mark.asyncio
-    async def test_dedicated_cloud_edition_creates_compatibility_provider(self, monkeypatch):
-        """edition=cloud on a single Workspace must still own the provider row."""
+    async def test_dedicated_cloud_edition_does_not_create_compatibility_provider(self, monkeypatch):
+        """This deployment does not create the LangBot Cloud model provider."""
         constants = import_module('langbot.pkg.utils.constants')
         monkeypatch.setattr(constants, 'edition', 'cloud')
 
         mgr = _manager('cloud', multi_workspace_enabled=False, workspace_uuids=['workspace-a'])
         await mgr.write_space_model_providers()
 
-        # One select for the Workspace list, one for the existing provider, one insert.
-        assert mgr.execute_async.await_count == 3
+        mgr.execute_async.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_multi_workspace_cloud_never_projects_provider(self, monkeypatch):
@@ -65,11 +64,11 @@ class TestWriteSpaceModelProviders:
         mgr.execute_async.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_community_edition_still_creates_provider(self, monkeypatch):
+    async def test_community_edition_does_not_create_provider(self, monkeypatch):
         constants = import_module('langbot.pkg.utils.constants')
         monkeypatch.setattr(constants, 'edition', 'community')
 
         mgr = _manager('community', multi_workspace_enabled=False, workspace_uuids=['workspace-a'])
         await mgr.write_space_model_providers()
 
-        assert mgr.execute_async.await_count == 3
+        mgr.execute_async.assert_not_awaited()

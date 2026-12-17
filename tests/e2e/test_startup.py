@@ -254,9 +254,9 @@ class TestStartupStages:
             assert payload['code'] == 0
             assert isinstance(payload['data'][key], list)
             if key == 'providers':
-                assert [(item['name'], item['requester'], item['api_keys']) for item in payload['data'][key]] == [
-                    ('LangBot Models', 'space-chat-completions', [])
-                ]
+                assert [
+                    item for item in payload['data'][key] if item['requester'] == 'space-chat-completions'
+                ] == []
             else:
                 assert payload['data'][key] == []
 

@@ -102,41 +102,15 @@ async def test_initialize_uses_preprovisioned_sqlite_schema_and_updates_compatib
         workspace_uuids = (await manager.execute_async(sa.select(workspace.Workspace.uuid))).scalars().all()
         assert len(workspace_uuids) == 1
 
-        row = (
+        providers = (
             await manager.execute_async(
-                sa.select(model.ModelProvider.base_url).where(model.ModelProvider.requester == 'space-chat-completions')
+                sa.select(model.ModelProvider.requester).where(
+                    model.ModelProvider.requester == 'space-chat-completions'
+                )
             )
-        ).scalar_one()
-        assert row == 'https://api.langbot.cloud/v1'
-
-        ap.instance_config.data['space'] = {'models_gateway_api_url': 'https://models.example.invalid/v1'}
+        ).scalars().all()
+        assert providers == []
         await manager.write_space_model_providers()
-        updated = (
-            await manager.execute_async(
-                sa.select(model.ModelProvider.base_url).where(model.ModelProvider.requester == 'space-chat-completions')
-            )
-        ).scalar_one()
-        assert updated == 'https://models.example.invalid/v1'
-
-        ap.deployment = SimpleNamespace(multi_workspace_enabled=True)
-        ap.instance_config.data['space'] = {'models_gateway_api_url': 'https://ignored.example.invalid/v1'}
-        await manager.write_space_model_providers()
-        untouched = (
-            await manager.execute_async(
-                sa.select(model.ModelProvider.base_url).where(model.ModelProvider.requester == 'space-chat-completions')
-            )
-        ).scalar_one()
-        assert untouched == 'https://models.example.invalid/v1'
-
-        ap.deployment = SimpleNamespace()
-        ap.instance_config.data['space'] = {'models_gateway_api_url': 'https://final.example.invalid/v1'}
-        await manager.write_space_model_providers()
-        final = (
-            await manager.execute_async(
-                sa.select(model.ModelProvider.base_url).where(model.ModelProvider.requester == 'space-chat-completions')
-            )
-        ).scalar_one()
-        assert final == 'https://final.example.invalid/v1'
     finally:
         await manager.shutdown()
 
