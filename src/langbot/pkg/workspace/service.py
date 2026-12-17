@@ -112,12 +112,8 @@ class WorkspaceService:
     async def get_singleton_workspace(self, *, session: AsyncSession | None = None) -> Workspace:
         async def operation(repository: WorkspaceRepository) -> Workspace:
             workspaces = await repository.list_local_workspaces(self.instance_uuid)
-            if not workspaces:
-                raise WorkspaceNotFoundError('The local workspace has not been initialized')
             if len(workspaces) != 1:
-                raise WorkspaceInvariantError(
-                    f'Expected one local workspace for {self.instance_uuid!r}, found {len(workspaces)}'
-                )
+                raise WorkspaceNotFoundError('A Workspace selector is required')
             self.ap._telemetry_default_workspace = workspaces[0].uuid
             return workspaces[0]
 
@@ -296,12 +292,8 @@ class WorkspaceService:
             selected_uuid = workspace_uuid
             if selected_uuid is None:
                 workspaces = await repository.list_local_workspaces(self.instance_uuid)
-                if not workspaces:
-                    raise WorkspaceNotFoundError('The local workspace has not been initialized')
                 if len(workspaces) != 1:
-                    raise WorkspaceInvariantError(
-                        f'Expected one local workspace for {self.instance_uuid!r}, found {len(workspaces)}'
-                    )
+                    raise WorkspaceNotFoundError('A Workspace selector is required')
                 selected_uuid = workspaces[0].uuid
 
             workspace = await repository.get_execution_projection(selected_uuid)
@@ -464,7 +456,7 @@ class WorkspaceService:
             elif len(workspaces) == 1:
                 workspace = workspaces[0]
             else:
-                raise WorkspaceInvariantError(f'Multiple local workspaces exist for instance {self.instance_uuid!r}')
+                raise WorkspaceNotFoundError('A Workspace selector is required')
             await self._ensure_execution_state(repository, workspace)
             return await self._claim_initial_owner(repository, workspace, account_uuid)
 
@@ -488,7 +480,7 @@ class WorkspaceService:
             elif len(workspaces) == 1:
                 workspace = workspaces[0]
             else:
-                raise WorkspaceInvariantError(f'Multiple local workspaces exist for instance {self.instance_uuid!r}')
+                raise WorkspaceNotFoundError('A Workspace selector is required')
 
             await self._ensure_execution_state(repository, workspace)
             membership = await self._claim_initial_owner(repository, workspace, account_uuid)

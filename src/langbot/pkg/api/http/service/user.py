@@ -1050,19 +1050,25 @@ class UserService:
         # OSS Workspace as independent identities.
         workspace_service = getattr(self.ap, 'workspace_service', None)
         if workspace_service is not None:
-            binding = await workspace_service.get_execution_binding()
-            created_at = binding.workspace_created_at
-            created_ts = (
-                int(created_at.replace(tzinfo=datetime.timezone.utc).timestamp())
-                if created_at.tzinfo is None
-                else int(created_at.timestamp())
-            )
-            token_data = await self.ap.space_service.exchange_oauth_code(
-                code,
-                [binding.workspace_uuid],
-                {binding.workspace_uuid: created_ts},
-                redirect_uri=redirect_uri,
-            )
+            try:
+                binding = await workspace_service.get_execution_binding()
+            except Exception:
+                binding = None
+            if binding is None:
+                token_data = await self.ap.space_service.exchange_oauth_code(code, redirect_uri=redirect_uri)
+            else:
+                created_at = binding.workspace_created_at
+                created_ts = (
+                    int(created_at.replace(tzinfo=datetime.timezone.utc).timestamp())
+                    if created_at.tzinfo is None
+                    else int(created_at.timestamp())
+                )
+                token_data = await self.ap.space_service.exchange_oauth_code(
+                    code,
+                    [binding.workspace_uuid],
+                    {binding.workspace_uuid: created_ts},
+                    redirect_uri=redirect_uri,
+                )
         else:
             # Compatibility for early/bootstrap call sites that have not wired
             # WorkspaceService yet; old Space servers still derive the legacy

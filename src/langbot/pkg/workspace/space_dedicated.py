@@ -36,6 +36,7 @@ from ..entity.persistence.workspace import (
     WorkspaceMembership,
 )
 from ..utils import constants
+from .errors import WorkspaceNotFoundError
 
 if typing.TYPE_CHECKING:
     from ..core import app
@@ -125,7 +126,10 @@ class SpaceDedicatedMembers:
             return True
         async with self._session_factory()() as session:
             async with session.begin():
-                return await self._apply_role(session, account.uuid, role)
+                try:
+                    return await self._apply_role(session, account.uuid, role)
+                except WorkspaceNotFoundError:
+                    return True
 
     async def _apply_role(self, session: AsyncSession, account_uuid: str, role: str | None) -> bool:
         workspace = await self.ap.workspace_service.get_singleton_workspace(session=session)
@@ -175,7 +179,10 @@ class SpaceDedicatedMembers:
         if not self.enabled():
             return 0
         async with self._session_factory()() as session:
-            workspace = await self.ap.workspace_service.get_singleton_workspace(session=session)
+            try:
+                workspace = await self.ap.workspace_service.get_singleton_workspace(session=session)
+            except WorkspaceNotFoundError:
+                return 0
             rows = (
                 await session.execute(
                     sqlalchemy.select(user_entity.User)

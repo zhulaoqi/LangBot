@@ -25,7 +25,7 @@ from ..entity.persistence.workspace import (
     WorkspaceStatus,
 )
 from .entities import WorkspaceExecutionBinding
-from .errors import WorkspaceExecutionUnavailableError, WorkspaceInvariantError, WorkspaceNotFoundError
+from .errors import WorkspaceError, WorkspaceExecutionUnavailableError, WorkspaceInvariantError, WorkspaceNotFoundError
 from .policy import CloudWorkspacePolicy, SingleWorkspacePolicy
 from .service import WorkspaceService
 
@@ -204,7 +204,7 @@ class WorkspaceCollaborationService:
                 else:
                     try:
                         workspace = await self.workspace_service.get_singleton_workspace(session=active_session)
-                    except WorkspaceInvariantError:
+                    except WorkspaceError:
                         raise WorkspaceNotFoundError('Workspace not found') from None
             else:
                 workspace = await active_session.get(Workspace, workspace_uuid)

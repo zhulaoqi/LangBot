@@ -280,7 +280,10 @@ class BuildAppStage(stage.BootingStage):
         async def resolve_singleton_execution_context() -> ExecutionContext:
             if workspace_policy.multi_workspace_enabled:
                 raise WorkspaceRequiredError('Cloud runtime work requires an explicit Workspace context')
-            binding = await workspace_service_inst.get_local_execution_binding()
+            try:
+                binding = await workspace_service_inst.get_local_execution_binding()
+            except Exception as exc:
+                raise WorkspaceRequiredError('A Workspace selector is required') from exc
             return ExecutionContext(
                 instance_uuid=binding.instance_uuid,
                 workspace_uuid=binding.workspace_uuid,

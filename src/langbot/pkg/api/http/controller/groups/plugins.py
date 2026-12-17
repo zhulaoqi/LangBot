@@ -20,7 +20,7 @@ from ...authz import Permission
 from ...context import ExecutionContext, RequestContext
 from .....operation_trace import service as settings_service
 from .. import group
-from .....workspace.errors import WorkspaceNotFoundError
+from .....workspace.errors import WorkspaceError, WorkspaceNotFoundError
 from langbot_plugin.entities.io.errors import ActionCallError
 from .....plugin.github import validate_github_plugin_install_info
 from .....plugin.compatibility import compatibility
@@ -139,7 +139,10 @@ class PluginsRouterGroup(group.RouterGroup):
         policy = getattr(workspace_service, 'policy', None)
         if workspace_service is None or policy is None or getattr(policy, 'multi_workspace_enabled', False):
             raise WorkspaceNotFoundError('Plugin resource not found')
-        binding = await workspace_service.get_local_execution_binding()
+        try:
+            binding = await workspace_service.get_local_execution_binding()
+        except WorkspaceError:
+            raise WorkspaceNotFoundError('Plugin resource not found') from None
         execution_context = ExecutionContext(
             instance_uuid=binding.instance_uuid,
             workspace_uuid=binding.workspace_uuid,

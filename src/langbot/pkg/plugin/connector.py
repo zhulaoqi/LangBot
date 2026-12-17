@@ -1381,11 +1381,7 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             return current
         if self.runtime_profile != 'oss_dev':
             raise WorkspaceNotFoundError('Plugin resource not found')
-        binding = await self.ap.workspace_service.get_local_execution_binding()
-        current = self._execution_from_binding(binding)
-        self._execution_context.set(current)
-        await self._synchronize_workspace(current)
-        return current
+        raise WorkspaceNotFoundError('Plugin resource not found')
 
     async def heartbeat_loop(self):
         failures = 0
@@ -3420,12 +3416,9 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             return {'error': 'plugin_runtime_unavailable'}
 
         desired = self._known_desired_states.get(normalized)
-        if desired is not None:
-            execution_context = self._execution_from_binding(desired.binding)
-        else:
-            execution_context = self._execution_from_binding(
-                await self.ap.workspace_service.get_local_execution_binding()
-            )
+        if desired is None:
+            return None
+        execution_context = self._execution_from_binding(desired.binding)
 
         with bounded_executor.blocking_work_scope(execution_context.workspace_uuid):
             async with self._public_tenant_scope(execution_context.workspace_uuid):

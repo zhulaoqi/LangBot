@@ -683,7 +683,11 @@ class RouterGroup(abc.ABC):
         workspace_service = getattr(self.ap, 'workspace_service', None)
         if workspace_service is None:
             raise ValueError('API key Workspace binding is unavailable')
-        binding = await workspace_service.get_local_execution_binding()
+        requested_workspace_uuid = (quart.request.headers.get('X-Workspace-Id') or '').strip() or None
+        try:
+            binding = await workspace_service.get_local_execution_binding(requested_workspace_uuid)
+        except Exception as exc:
+            raise ValueError('A Workspace selector is required') from exc
         request_context = RequestContext(
             instance_uuid=binding.instance_uuid or constants.instance_id,
             placement_generation=binding.placement_generation,

@@ -120,23 +120,27 @@ async def migrate_global_command_config(ap: app.Application) -> None:
 
     # Migrate values into all existing bots if legacy config exists
     if has_legacy_config:
-        workspace = (await ap.workspace_service.get_singleton_workspace()).uuid
-        async with persistence.tenant_uow(workspace) as uow:
-            bots = await uow.execute(sa.select(Bot.uuid, Bot.command_settings).where(Bot.workspace_uuid == workspace))
-            for bot_uuid, settings in bots.all():
+        bindings = await ap.workspace_service.list_active_execution_bindings()
+        for binding in bindings:
+            workspace = binding.workspace_uuid
+            async with persistence.tenant_uow(workspace) as uow:
+                bots = await uow.execute(
+                    sa.select(Bot.uuid, Bot.command_settings).where(Bot.workspace_uuid == workspace)
+                )
+                for bot_uuid, settings in bots.all():
+                    await uow.execute(
+                        Bot.__table__.update()
+                        .where(Bot.workspace_uuid == workspace, Bot.uuid == bot_uuid)
+                        .values(command_settings={**(settings or {}), **updates})
+                    )
                 await uow.execute(
-                    Bot.__table__.update()
-                    .where(Bot.workspace_uuid == workspace, Bot.uuid == bot_uuid)
-                    .values(command_settings={**(settings or {}), **updates})
+                    sa.insert(WorkspaceMetadata).values(
+                        workspace_uuid=workspace,
+                        key=REPORT_PREFIX + 'commands',
+                        value=report_value({'original_prefixes': updates.get('prefixes', [])}),
+                    )
                 )
-            await uow.execute(
-                sa.insert(WorkspaceMetadata).values(
-                    workspace_uuid=workspace,
-                    key=REPORT_PREFIX + 'commands',
-                    value=report_value({'original_prefixes': updates.get('prefixes', [])}),
-                )
-            )
-            await uow.execute(sa.insert(Metadata).values(key=MIGRATION_FLAG_KEY, value='true'))
+        await persistence.execute_async(sa.insert(Metadata).values(key=MIGRATION_FLAG_KEY, value='true'))
 
     # Mark migration complete in database metadata so it runs only once
     else:
