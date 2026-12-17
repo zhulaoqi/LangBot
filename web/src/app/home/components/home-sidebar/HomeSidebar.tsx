@@ -2205,13 +2205,7 @@ export default function HomeSidebar({
                           )}
                         </div>
                         <span className="truncate text-xs text-muted-foreground">
-                          LangBot{' '}
-                          {systemInfo?.edition === 'cloud'
-                            ? t('sidebar.editionCloud')
-                            : t('sidebar.editionCommunity')}
-                          {systemInfo?.version
-                            ? ` · ${systemInfo.version}`
-                            : ''}
+                          LangBot
                         </span>
                       </div>
                       <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
@@ -2267,57 +2261,7 @@ export default function HomeSidebar({
                     className="size-8 rounded-lg"
                   />
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate font-semibold">LangBot</span>
-                      <Badge
-                        variant="secondary"
-                        className={`shrink-0 px-1 py-0 h-3.5 text-[0.55rem] font-medium ${
-                          systemInfo?.edition === 'cloud'
-                            ? 'border-transparent bg-blue-500 text-white'
-                            : ''
-                        }`}
-                      >
-                        {systemInfo?.edition === 'cloud'
-                          ? t('sidebar.editionCloud')
-                          : t('sidebar.editionCommunity')}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {systemInfo?.edition !== 'cloud' &&
-                      changelogReleases.length > 0 ? (
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          title={t('version.whatsNewInCurrent')}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setVersionDialogOpen(true);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setVersionDialogOpen(true);
-                            }
-                          }}
-                          className="truncate text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline cursor-pointer"
-                        >
-                          {systemInfo?.version}
-                        </span>
-                      ) : (
-                        <span className="truncate text-xs text-muted-foreground">
-                          {systemInfo?.version}
-                        </span>
-                      )}
-                      {hasNewVersion && (
-                        <Badge
-                          onClick={() => setVersionDialogOpen(true)}
-                          className="bg-red-500 hover:bg-red-600 text-white text-[0.55rem] px-1 py-0 h-3.5 cursor-pointer"
-                        >
-                          {t('plugins.new')}
-                        </Badge>
-                      )}
-                    </div>
+                    <span className="truncate font-semibold">LangBot</span>
                   </div>
                 </SidebarMenuButton>
               </SidebarMenuItem>
