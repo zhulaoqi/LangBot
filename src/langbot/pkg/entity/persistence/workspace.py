@@ -123,13 +123,6 @@ class Workspace(Base):
     __table_args__ = (
         sqlalchemy.UniqueConstraint('instance_uuid', 'slug', name='uq_workspaces_instance_slug'),
         sqlalchemy.Index('ix_workspaces_instance_status', 'instance_uuid', 'status'),
-        sqlalchemy.Index(
-            'uq_workspaces_local_instance',
-            'instance_uuid',
-            unique=True,
-            sqlite_where=sqlalchemy.text("source = 'local'"),
-            postgresql_where=sqlalchemy.text("source = 'local'"),
-        ),
         sqlalchemy.CheckConstraint(
             "type IN ('personal', 'team')",
             name='ck_workspaces_type',
