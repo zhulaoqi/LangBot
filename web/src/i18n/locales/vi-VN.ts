@@ -1638,6 +1638,7 @@ const viVN = {
       confirmDisconnect: 'Xác nhận ngắt kết nối',
     },
     title: 'Mô hình',
+    modelId: 'ID mô hình',
     description: 'Cấu hình và quản lý các mô hình có thể sử dụng trong Chat',
     createModel: 'Tạo mô hình',
     editModel: 'Chỉnh sửa mô hình',

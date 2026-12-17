@@ -1671,6 +1671,7 @@ const esES = {
       confirmDisconnect: 'Confirmar desconexión',
     },
     title: 'Modelos',
+    modelId: 'ID del modelo',
     description:
       'Configura y gestiona los modelos que se pueden usar en los Chats',
     createModel: 'Crear modelo',

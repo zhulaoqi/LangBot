@@ -1609,6 +1609,7 @@ const thTH = {
       confirmDisconnect: 'ยืนยันการยกเลิกการเชื่อมต่อ',
     },
     title: 'โมเดล',
+    modelId: 'ID โมเดล',
     description: 'กำหนดค่าและจัดการโมเดลที่สามารถใช้ในแชท',
     createModel: 'สร้างโมเดล',
     editModel: 'แก้ไขโมเดล',

@@ -1648,6 +1648,7 @@ const jaJP = {
       confirmDisconnect: '切断を確認',
     },
     title: 'モデル設定',
+    modelId: 'モデル ID',
     description: 'チャットで使用できるモデルを設定・管理',
     createModel: 'モデルを作成',
     editModel: 'モデルを編集',

@@ -1541,6 +1541,7 @@ const zhHant = {
       confirmDisconnect: '確認中斷',
     },
     title: '模型設定',
+    modelId: '模型 ID',
     description: '設定和管理可在聊天中使用的模型',
     createModel: '建立模型',
     editModel: '編輯模型',

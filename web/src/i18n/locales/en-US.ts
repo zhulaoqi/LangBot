@@ -1642,6 +1642,7 @@ const enUS = {
       confirmDisconnect: 'Confirm disconnect',
     },
     title: 'Models',
+    modelId: 'Model ID',
     description: 'Configure and manage models that can be used in chats',
     createModel: 'Create Model',
     editModel: 'Edit Model',

@@ -28,6 +28,7 @@ import ExtraArgsEditor from './ExtraArgsEditor';
 import ModelStar from './ModelStar';
 import { userInfo } from '@/app/infra/http';
 import LangBotModelMetadata from '../../model-availability/LangBotModelMetadata';
+import CopyableId from '@/components/CopyableId';
 
 interface ModelItemProps {
   model: LLMModel | EmbeddingModel;
@@ -204,7 +205,8 @@ export default function ModelItem({
               : 'cursor-pointer hover:bg-muted/50'
           }`}
         >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full">
+          <div className="flex min-w-0 flex-1 flex-col gap-1 max-sm:basis-full">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="break-all text-sm font-medium">{model.name}</span>
             <Badge variant="secondary" className="text-xs">
               {modelType === 'llm'
@@ -238,6 +240,14 @@ export default function ModelItem({
                 <BrainCircuit className="h-3 w-3" />
               </Badge>
             )}
+            </div>
+            <div
+              className="max-w-full"
+              onClick={(event) => event.stopPropagation()}
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              <CopyableId value={model.uuid} label={t('models.modelId')} />
+            </div>
           </div>
           {isLangBotModels && (
             <LangBotModelMetadata

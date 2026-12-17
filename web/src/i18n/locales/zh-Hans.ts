@@ -1546,6 +1546,7 @@ const zhHans = {
       confirmDisconnect: '确认断开',
     },
     title: '模型配置',
+    modelId: '模型 ID',
     description: '配置和管理可在聊天中使用的模型',
     createModel: '创建对话模型',
     editModel: '编辑模型',

@@ -1651,6 +1651,7 @@ const ruRU = {
       confirmDisconnect: 'Подтвердить отключение',
     },
     title: 'Модели',
+    modelId: 'ID модели',
     description: 'Настройка и управление моделями, используемыми в чатах',
     createModel: 'Создать модель',
     editModel: 'Редактировать модель',

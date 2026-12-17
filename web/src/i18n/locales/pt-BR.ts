@@ -1702,6 +1702,7 @@ const ptBR = {
       confirmDisconnect: 'Confirmar desconexão',
     },
     title: 'Modelos',
+    modelId: 'ID do modelo',
     description:
       'Configure e gerencie os modelos que podem ser usados nos chats',
     createModel: 'Criar modelo',
