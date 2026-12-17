@@ -236,14 +236,8 @@ async def initialize_storage_migration(ap, *, source_required=False):
             return {'files': 0, 'bytes': 0}
         raise ValueError('Legacy storage requires an active Workspace before it can be imported')
     public_workspace = None
-    if not ap.workspace_service.policy.multi_workspace_enabled:
-        local = await ap.workspace_service.get_local_execution_binding()
-        if len(contexts) != 1 or any(
-            getattr(local, name) != getattr(contexts[0], name)
-            for name in ('instance_uuid', 'workspace_uuid', 'placement_generation')
-        ):
-            raise ValueError('Legacy public media requires the trusted OSS singleton Workspace')
-        public_workspace = local.workspace_uuid
+    if not ap.workspace_service.policy.multi_workspace_enabled and len(contexts) == 1:
+        public_workspace = contexts[0].workspace_uuid
     totals = {'files': 0, 'bytes': 0}
     inventory = None
     for context, migration, _checkpoint in migrations:

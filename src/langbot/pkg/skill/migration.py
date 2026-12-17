@@ -122,11 +122,7 @@ async def initialize_skill_migration(ap, *, source_required: bool = False):
     if not repository.database_backed:
         return
     cloud = bool(getattr(getattr(ap, 'deployment', None), 'multi_workspace_enabled', False))
-    bindings = (
-        await ap.workspace_service.list_active_execution_bindings()
-        if cloud
-        else [await ap.workspace_service.get_local_execution_binding()]
-    )
+    bindings = await ap.workspace_service.list_active_execution_bindings()
     contexts = [
         ExecutionContext(
             instance_uuid=binding.instance_uuid,

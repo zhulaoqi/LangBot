@@ -1125,19 +1125,36 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             return
 
         if self.runtime_profile == 'oss_dev':
-            local_binding = await workspace_service.get_local_execution_binding()
-            execution_context = self._execution_from_binding(local_binding)
+            local_bindings = []
+            list_bindings = getattr(workspace_service, 'list_active_execution_bindings', None)
+            if callable(list_bindings):
+                discovered = await list_bindings()
+                if isinstance(discovered, list):
+                    for binding in discovered:
+                        try:
+                            local_bindings.append(
+                                await workspace_service.get_local_execution_binding(binding.workspace_uuid)
+                            )
+                        except WorkspaceError:
+                            continue
+            if not local_bindings:
+                local_bindings = [await workspace_service.get_local_execution_binding()]
+            execution_context = self._execution_from_binding(local_bindings[0])
             bridge = self._legacy_oss_bridge_binding(execution_context)
             # One fully-bound action releases the SDK's deliberately retained
             # pre-v4 data/plugins/debug compatibility path. Shared mode never
             # creates this bridge.
             with runtime_handler.installation_scope(bridge):
                 await runtime_handler.list_plugins()
-            desired_states = await self._load_workspace_desired_states(execution_context)
-            self._workspace_installations[execution_context.workspace_uuid] = {
-                state.binding.installation_uuid for state in desired_states
-            }
-            self._known_desired_states.update({state.binding.installation_uuid: state for state in desired_states})
+            for binding in local_bindings:
+                execution_context = self._execution_from_binding(binding)
+                desired_states = await self._load_workspace_desired_states(execution_context)
+                self._workspace_installations[execution_context.workspace_uuid] = {
+                    state.binding.installation_uuid for state in desired_states
+                }
+                self._known_desired_states.update(
+                    {state.binding.installation_uuid: state for state in desired_states}
+                )
 
         reconcile_timeout_seconds = max(
             300.0, self._runtime_connect_timeout(self.ap.instance_config.data.get('plugin', {}))
