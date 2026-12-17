@@ -1,4 +1,5 @@
 import { useCurrentWorkspace } from '@/app/infra/http';
+import { systemInfo } from '@/app/infra/http/HttpClient';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 
 export interface WorkspaceQuotaItem {
@@ -21,33 +22,14 @@ export interface WorkspaceQuotaStatus {
   extensionsReached: boolean;
 }
 
-function unlimitedQuota(): WorkspaceQuotaItem {
-  return { count: 0, max: -1, reached: false, loading: false, disabled: false };
-}
-
-function unlimitedStatus(): WorkspaceQuotaStatus {
-  const open = unlimitedQuota();
-  return {
-    bots: open,
-    pipelines: open,
-    workflows: open,
-    knowledgeBases: open,
-    extensions: open,
-    botsReached: false,
-    pipelinesReached: false,
-    knowledgeBasesReached: false,
-    extensionsReached: false,
-  };
-}
-
 function quotaItem(
   count: number,
   max: number | undefined,
   loaded: boolean,
 ): WorkspaceQuotaItem {
   const normalizedMax = typeof max === 'number' ? max : -1;
-  // A negative cap is unlimited. Do not block creation while counts are
-  // still loading, and do not treat -1 as a full quota.
+  // Negative means uncapped. A positive cap is enforced only after the
+  // local counts have loaded; loading itself must not freeze creation.
   const unlimited = normalizedMax < 0;
   const reached = loaded && !unlimited && count >= normalizedMax;
   return {
@@ -55,7 +37,7 @@ function quotaItem(
     max: normalizedMax,
     reached,
     loading: !loaded && !unlimited,
-    disabled: unlimited ? false : !loaded || reached,
+    disabled: reached,
   };
 }
 
@@ -71,19 +53,28 @@ export function useWorkspaceQuotaStatus(): WorkspaceQuotaStatus {
   } = useSidebarData();
   const currentWorkspace = useCurrentWorkspace();
   const cloud = currentWorkspace?.workspace.source === 'cloud_projection';
-  // Self-hosted workspaces have no resource cap and do not read limitation config.
-  if (!cloud) return unlimitedStatus();
-  const limitation = currentWorkspace.limitation;
-  const loaded = quotaDataLoaded && limitation != null;
+  // Self-hosted reads system.limitation from this instance's config.
+  // Cloud workspaces keep the entitlement snapshot on the workspace.
+  const limitation = cloud
+    ? currentWorkspace.limitation
+    : systemInfo.limitation;
+  const loaded = quotaDataLoaded && (!cloud || limitation != null);
 
   const botQuota = quotaItem(bots.length, limitation?.max_bots, loaded);
-  // Cloud plans sell one processor quota shared by pipelines and workflows.
-  const pipelineQuota = quotaItem(
-    pipelines.length,
-    limitation?.max_pipelines,
-    loaded,
-  );
-  const workflowQuota = pipelineQuota;
+  const pipelineQuota = cloud
+    ? quotaItem(pipelines.length, limitation?.max_pipelines, loaded)
+    : quotaItem(
+        pipelines.filter((item) => item.kind !== 'workflow').length,
+        limitation?.max_pipelines,
+        loaded,
+      );
+  const workflowQuota = cloud
+    ? pipelineQuota
+    : quotaItem(
+        pipelines.filter((item) => item.kind === 'workflow').length,
+        limitation?.max_workflows,
+        loaded,
+      );
   const knowledgeBaseQuota = quotaItem(
     knowledgeBases.length,
     limitation?.max_knowledge_bases,

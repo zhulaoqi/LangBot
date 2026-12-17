@@ -141,11 +141,14 @@ system:
     # adapters. Also settable via the SYSTEM__OUTBOUND_IPS env var
     # (comma-separated). Empty list = hidden in the web UI.
     outbound_ips: []
+    # Local resource caps for this instance. These are not read from LangBot Cloud.
+    # Raise or lower the numbers here, then restart. -1 means no cap.
     limitation:
-        max_bots: -1
-        max_pipelines: -1
-        max_extensions: -1
-        max_knowledge_bases: -1
+        max_bots: 10000
+        max_pipelines: 10000
+        max_workflows: 10000
+        max_extensions: 10000
+        max_knowledge_bases: 10000
     gc:
         # Long-running processes with a large heap rarely reach CPython's
         # automatic full-collection threshold, so cyclic garbage (for example
