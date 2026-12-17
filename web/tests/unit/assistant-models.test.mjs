@@ -24,14 +24,12 @@ const spaceModel = {
   provider: { requester: 'space-chat-completions' },
 };
 
-test('a signed-in workspace can use its own chat models without another login', () => {
-  const usable = usableAssistantModels(
-    [localModel, spaceModel, { uuid: ' ' }],
-    {
-      accountType: 'local',
-      modelsServiceDisabled: false,
-    },
-  );
+test('a signed-in workspace uses its own chat models and skips official models', () => {
+  const usable = usableAssistantModels([
+    localModel,
+    spaceModel,
+    { uuid: ' ' },
+  ]);
   assert.deepEqual(
     usable.map((model) => model.uuid),
     ['local'],
@@ -39,21 +37,8 @@ test('a signed-in workspace can use its own chat models without another login', 
   assert.equal(preferredAssistantModel(usable)?.uuid, 'local');
 });
 
-test('tool-capable workspace models are preferred and space models stay gated', () => {
-  const local = usableAssistantModels([localModel, toolModel], {
-    accountType: 'local',
-  });
+test('tool-capable workspace models are preferred', () => {
+  const local = usableAssistantModels([localModel, toolModel]);
   assert.equal(preferredAssistantModel(local)?.uuid, 'tool');
-
-  const signedInToSpace = usableAssistantModels([spaceModel], {
-    accountType: 'space',
-    modelsServiceDisabled: false,
-  });
-  assert.equal(signedInToSpace.length, 1);
-
-  const serviceOff = usableAssistantModels([spaceModel], {
-    accountType: 'space',
-    modelsServiceDisabled: true,
-  });
-  assert.equal(serviceOff.length, 0);
+  assert.equal(usableAssistantModels([spaceModel]).length, 0);
 });

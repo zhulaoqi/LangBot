@@ -301,27 +301,11 @@ export default function DynamicFormItemComponent({
   // Whether to show Space login CTA in model selectors
   const spaceModelsSelectable =
     !systemInfo.disable_models_service && userInfo?.account_type === 'space';
-  const showSpaceLoginCTA =
-    !suppressSpaceLogin &&
-    !spaceModelsSelectable &&
-    !systemInfo.disable_models_service;
+  // Official LangBot models are not unlocked from this deployment.
+  const showSpaceLoginCTA = false;
+  void suppressSpaceLogin;
 
-  const handleSpaceLogin = () => {
-    try {
-      const currentOrigin = window.location.origin;
-      const redirectUri = `${currentOrigin}/auth/space/callback?mode=bind`;
-      httpClient
-        .getSpaceBindAuthorizeUrl(redirectUri)
-        .then((response) => {
-          window.location.href = response.authorize_url;
-        })
-        .catch(() => {
-          toast.error(t('common.spaceLoginFailed'));
-        });
-    } catch {
-      toast.error(t('common.spaceLoginFailed'));
-    }
-  };
+  const handleSpaceLogin = () => undefined;
 
   useEffect(() => {
     if (config.type === DynamicFormItemType.LLM_MODEL_SELECTOR) {

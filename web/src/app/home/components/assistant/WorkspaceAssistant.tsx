@@ -98,7 +98,10 @@ import {
   setDraftWorking,
   type DraftChanges,
 } from './workflow-draft';
-import { LANGBOT_MODELS_PROVIDER_REQUESTER } from '../models-dialog/types';
+import {
+  preferredAssistantModel,
+  usableAssistantModels,
+} from './assistant-models.mjs';
 
 type ModelRef = { uuid: string; name?: string; langbot?: boolean };
 
@@ -136,29 +139,17 @@ function AssistantEntry({ storageKey }: { storageKey: string }) {
       try {
         const { models } = await backendClient.getProviderLLMModels();
         if (active && currentCheck === latestCheck) {
-          const usableModels = models.filter(
-            (model) =>
-              !!model.uuid?.trim() &&
-              model.abilities?.includes('func_call') &&
-              (model.provider?.requester !==
-                LANGBOT_MODELS_PROVIDER_REQUESTER ||
-                (userInfo?.account_type === 'space' &&
-                  !systemInfo.disable_models_service)),
-          );
+          const usableModels = usableAssistantModels(models);
+          const preferred = preferredAssistantModel(usableModels);
           setAvailable(usableModels.length > 0);
           setModels(
-            usableModels.map(({ uuid, name, provider }) => ({
-              uuid,
-              name,
-              langbot:
-                provider?.requester === LANGBOT_MODELS_PROVIDER_REQUESTER,
-            })),
+            usableModels.flatMap((model) =>
+              model.uuid ? [{ uuid: model.uuid, name: model.name }] : [],
+            ),
           );
-          const firstLocalModel =
-            userInfo?.account_type !== 'space' ? usableModels[0] : undefined;
           setLocalModel(
-            firstLocalModel
-              ? { uuid: firstLocalModel.uuid, name: firstLocalModel.name }
+            preferred?.uuid
+              ? { uuid: preferred.uuid, name: preferred.name }
               : undefined,
           );
           setFailed(false);

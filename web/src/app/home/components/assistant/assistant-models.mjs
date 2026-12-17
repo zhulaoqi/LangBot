@@ -12,18 +12,15 @@ const SPACE_MODELS_REQUESTER = 'space-chat-completions';
 
 /**
  * Workspace chat models a signed-in member can hand to the assistant.
+ * Official LangBot models are not offered; a missing model is configured locally.
  * @template {AssistantModelCandidate} T
  * @param {T[]} models
- * @param {{ accountType?: string, modelsServiceDisabled?: boolean }} options
  * @returns {T[]}
  */
-export function usableAssistantModels(models, options) {
-  const spaceReady =
-    options.accountType === 'space' && !options.modelsServiceDisabled;
+export function usableAssistantModels(models) {
   return models.filter((model) => {
     if (!model.uuid?.trim()) return false;
-    const spaceModel = model.provider?.requester === SPACE_MODELS_REQUESTER;
-    return !spaceModel || spaceReady;
+    return model.provider?.requester !== SPACE_MODELS_REQUESTER;
   });
 }
 

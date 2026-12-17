@@ -138,13 +138,6 @@ export default function ModelsPanel({
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
 
-  // Track if providers have been loaded initially
-  const [providersLoaded, setProvidersLoaded] = useState(false);
-
-  // Separate LangBot Models provider (hide when models service is disabled)
-  const langbotProvider = systemInfo.disable_models_service
-    ? undefined
-    : providers.find((p) => p.requester === LANGBOT_MODELS_PROVIDER_REQUESTER);
   const otherProviders = providers.filter(
     (p) => p.requester !== LANGBOT_MODELS_PROVIDER_REQUESTER,
   );
@@ -162,17 +155,6 @@ export default function ModelsPanel({
     onBlockingChange?.(providerFormOpen);
   }, [providerFormOpen, onBlockingChange]);
 
-  // Auto-expand LangBot Models when no external providers exist
-  useEffect(() => {
-    if (providersLoaded && langbotProvider && otherProviders.length === 0) {
-      if (!expandedProviders.has(langbotProvider.uuid)) {
-        setExpandedProviders(new Set([langbotProvider.uuid]));
-        if (!providerModels[langbotProvider.uuid]) {
-          loadProviderModels(langbotProvider.uuid);
-        }
-      }
-    }
-  }, [providersLoaded, providers]);
 
   async function loadWorkspaceBilling() {
     try {
@@ -186,7 +168,6 @@ export default function ModelsPanel({
     try {
       const resp = await httpClient.getModelProviders();
       setProviders(resp.providers);
-      setProvidersLoaded(true);
     } catch (err) {
       console.error('Failed to load providers', err);
       toast.error(t('models.loadError'));
@@ -276,17 +257,6 @@ export default function ModelsPanel({
       loadProviders();
     } catch (err) {
       toast.error(t('models.providerDeleteError') + (err as Error).message);
-    }
-  }
-
-  async function handleSpaceLogin() {
-    try {
-      const currentOrigin = window.location.origin;
-      const redirectUri = `${currentOrigin}/auth/space/callback?mode=bind`;
-      const response = await httpClient.getSpaceBindAuthorizeUrl(redirectUri);
-      window.location.href = response.authorize_url;
-    } catch {
-      toast.error(t('common.spaceLoginFailed'));
     }
   }
 
@@ -652,7 +622,7 @@ export default function ModelsPanel({
         onToggle={() => toggleProvider(provider.uuid)}
         onEditProvider={() => handleEditProvider(provider.uuid)}
         onDeleteProvider={() => handleDeleteProvider(provider.uuid)}
-        onSpaceLogin={handleSpaceLogin}
+        onSpaceLogin={() => {}}
         onOpenAddModel={() => setAddModelPopoverOpen(provider.uuid)}
         onCloseAddModel={() => setAddModelPopoverOpen(null)}
         onAddModel={(
@@ -725,11 +695,7 @@ export default function ModelsPanel({
   return (
     <>
       <PanelBody>
-        {/* LangBot Models (Space) provider card is intentionally pinned to the
-            top, above the "add custom provider" action row. */}
-        {langbotProvider && renderProviderCard(langbotProvider, true)}
-
-        {/* Custom providers: a heading with its action, below the pinned card by design. */}
+        {/* Custom providers. Official LangBot models are not offered here. */}
         <div className="mb-2 flex flex-wrap items-end justify-between gap-2 px-1">
           <div className="min-w-0 space-y-0.5">
             <h3 className="text-sm font-semibold">
@@ -737,11 +703,7 @@ export default function ModelsPanel({
             </h3>
             <p className="text-xs text-muted-foreground">
               {otherProviders.length === 0
-                ? t(
-                    systemInfo.disable_models_service
-                      ? 'models.addProviderHintSimple'
-                      : 'models.addProviderHint',
-                  )
+                ? t('models.addProviderHintSimple')
                 : t('models.providerCount', { count: otherProviders.length })}
             </p>
           </div>
