@@ -113,7 +113,7 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.bots) return;
-      setQuotaResourceLoaded('bots', false);
+      setQuotaResourceLoaded('bots', true);
       console.error('Failed to fetch bots for sidebar:', error);
     }
   }, [setQuotaResourceLoaded]);
@@ -145,7 +145,7 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.pipelines) return;
-      setQuotaResourceLoaded('pipelines', false);
+      setQuotaResourceLoaded('pipelines', true);
       console.error('Failed to fetch agents for sidebar:', error);
     }
   }, [setQuotaResourceLoaded]);
@@ -167,7 +167,7 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.knowledgeBases) return;
-      setQuotaResourceLoaded('knowledgeBases', false);
+      setQuotaResourceLoaded('knowledgeBases', true);
       console.error('Failed to fetch knowledge bases for sidebar:', error);
     }
   }, [setQuotaResourceLoaded]);
@@ -175,15 +175,14 @@ export function SidebarDataProvider({
   const refreshPlugins = useCallback(async () => {
     const requestId = ++refreshRequestIds.current.plugins;
     try {
-      const [pluginsResp, marketplacePlugins] = await Promise.all([
-        httpClient.getPlugins(),
-        getCloudServiceClientSync()
-          .getAllMarketplacePlugins()
-          .catch(() => []),
-      ]);
+      const pluginsResp = await httpClient.getPlugins();
       if (requestId !== refreshRequestIds.current.plugins) return;
-      setQuotaResourceLoaded('plugins', true);
       setPluginCount(pluginsResp.plugins?.length ?? 0);
+      setQuotaResourceLoaded('plugins', true);
+      const marketplacePlugins = await getCloudServiceClientSync()
+        .getAllMarketplacePlugins()
+        .catch(() => []);
+      if (requestId !== refreshRequestIds.current.plugins) return;
 
       // Build marketplace version lookup: "author/name" -> newest release
       // compatible with this Core (latest_version on older Space).
@@ -279,7 +278,7 @@ export function SidebarDataProvider({
       setPluginPages(pages);
     } catch (error) {
       if (requestId !== refreshRequestIds.current.plugins) return;
-      setQuotaResourceLoaded('plugins', false);
+      setQuotaResourceLoaded('plugins', true);
       console.error('Failed to fetch plugins for sidebar:', error);
     }
   }, [setQuotaResourceLoaded]);
@@ -300,7 +299,7 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.mcpServers) return;
-      setQuotaResourceLoaded('mcpServers', false);
+      setQuotaResourceLoaded('mcpServers', true);
       console.error('Failed to fetch MCP servers for sidebar:', error);
     }
   }, [setQuotaResourceLoaded]);
@@ -321,7 +320,7 @@ export function SidebarDataProvider({
       );
     } catch (error) {
       if (requestId !== refreshRequestIds.current.skills) return;
-      setQuotaResourceLoaded('skills', false);
+      setQuotaResourceLoaded('skills', true);
       console.error('Failed to fetch skills for sidebar:', error);
     }
   }, [setQuotaResourceLoaded]);

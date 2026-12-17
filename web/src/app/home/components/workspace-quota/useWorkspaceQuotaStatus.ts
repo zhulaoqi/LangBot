@@ -28,13 +28,16 @@ function quotaItem(
   loaded: boolean,
 ): WorkspaceQuotaItem {
   const normalizedMax = typeof max === 'number' ? max : -1;
-  const reached = loaded && normalizedMax >= 0 && count >= normalizedMax;
+  // A negative cap is unlimited. Do not block creation while counts are
+  // still loading, and do not treat -1 as a full quota.
+  const unlimited = normalizedMax < 0;
+  const reached = loaded && !unlimited && count >= normalizedMax;
   return {
     count,
     max: normalizedMax,
     reached,
-    loading: !loaded,
-    disabled: !loaded || reached,
+    loading: !loaded && !unlimited,
+    disabled: unlimited ? false : !loaded || reached,
   };
 }
 

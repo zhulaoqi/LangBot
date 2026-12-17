@@ -194,10 +194,12 @@ function AddExtensionContent() {
   const { refreshPlugins, refreshMCPServers, refreshSkills } = useSidebarData();
   const { extensions: extensionQuota, extensionsReached } =
     useWorkspaceQuotaStatus();
-  const extensionQuotaTooltip = t('limitation.createDisabledTooltip', {
-    resource: t('sidebar.extensions'),
-    max: extensionQuota.max,
-  });
+  const extensionQuotaTooltip = extensionQuota.loading
+    ? t('limitation.quotaLoadingTooltip')
+    : t('limitation.createDisabledTooltip', {
+        resource: t('sidebar.extensions'),
+        max: extensionQuota.max,
+      });
 
   // Localized label for an extension type, used in the install dialog.
   const extensionTypeLabel = (type: string) =>
