@@ -42,7 +42,6 @@ import {
   userInfo,
 } from '@/app/infra/http';
 import { toast } from 'sonner';
-import { httpClient } from '@/app/infra/http/HttpClient';
 import { MODEL_CONFIGURATION_CHANGED } from '@/app/infra/http/modelConfigEvents';
 import SettingsDialog, {
   SettingsSection,
@@ -127,7 +126,6 @@ function AssistantEntry({ storageKey }: { storageKey: string }) {
   const [failed, setFailed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [section, setSection] = useState<SettingsSection>('models');
-  const [loginBusy, setLoginBusy] = useState(false);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -179,19 +177,6 @@ function AssistantEntry({ storageKey }: { storageKey: string }) {
     };
   }, [settingsOpen, retry]);
 
-  async function login() {
-    setLoginBusy(true);
-    try {
-      const response = await httpClient.getSpaceBindAuthorizeUrl(
-        `${window.location.origin}/auth/space/callback?mode=bind`,
-      );
-      window.location.href = response.authorize_url;
-    } catch {
-      toast.error(t('common.spaceLoginFailed'));
-      setLoginBusy(false);
-    }
-  }
-
   return (
     <>
       <AssistantSessions
@@ -227,25 +212,16 @@ function AssistantEntry({ storageKey }: { storageKey: string }) {
                   {t('assistant.retrySetup')}
                 </Button>
               ) : available === false ? (
-                <>
-                  <Button
-                    size="sm"
-                    disabled={loginBusy}
-                    onClick={() => void login()}
-                  >
-                    {t('assistant.loginAccount')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setSection('models');
-                      setSettingsOpen(true);
-                    }}
-                  >
-                    {t('assistant.configureModels')}
-                  </Button>
-                </>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSection('models');
+                    setSettingsOpen(true);
+                  }}
+                >
+                  {t('assistant.configureModels')}
+                </Button>
               ) : null}
             </div>
           </div>

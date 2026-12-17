@@ -59,22 +59,22 @@ async def binding_context(tmp_path):
     await engine.dispose()
 
 
-async def test_sole_local_account_adopts_space_email_and_preserves_identity(binding_context):
+async def test_sole_local_account_keeps_local_email_and_preserves_identity(binding_context):
     service, _ = binding_context
     old_token = await service.generate_jwt_token(await service.get_user_by_uuid('local-owner'))
     account = await service.bind_space_account('local@example.com', 'code')
     assert account.uuid == 'local-owner'
-    assert account.user == account.normalized_email == 'space@example.com'
+    assert account.user == account.normalized_email == 'local@example.com'
     assert account.password == 'hash'
     assert account.account_type == 'space'
     assert account.space_account_uuid == 'space-owner'
     assert account.space_access_token == 'access'
     assert account.space_refresh_token == 'refresh'
     assert account.space_api_key == 'key'
-    assert await service.get_user_by_email('local@example.com') is None
+    assert (await service.get_user_by_email('local@example.com')).uuid == account.uuid
     assert (await service.get_authenticated_account(old_token)).uuid == account.uuid
     new_token = await service.generate_jwt_token(account)
-    assert (await service.get_authenticated_account(new_token)).user == 'space@example.com'
+    assert (await service.get_authenticated_account(new_token)).user == 'local@example.com'
     service._update_space_provider_for_account.assert_awaited_once()
 
 

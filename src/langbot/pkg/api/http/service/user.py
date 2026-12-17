@@ -1097,13 +1097,12 @@ class UserService:
         if existing_space_user and existing_space_user.uuid != local_account.uuid:
             raise ValueError('This LangBot Account is already bound to another user')
 
-        # Update local account to Space account
+        # Keep the local email. Invitations and Feishu login match that
+        # address; the Space account email is only a cloud contact.
         await self._identity_execute(
             sqlalchemy.update(user.User)
             .where(user.User.uuid == local_account.uuid)
             .values(
-                user=normalize_email(space_email),  # Update email to Space email
-                normalized_email=normalize_email(space_email),
                 account_type='space',
                 space_account_uuid=space_account_uuid,
                 space_access_token=access_token,
