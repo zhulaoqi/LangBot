@@ -1658,9 +1658,13 @@ class PersistenceManager:
         )
         workspace_uuids = workspace_result.scalars().all()
         if len(workspace_uuids) != 1:
-            raise RuntimeError(
-                f'The fixed LangBot Models provider requires exactly one local Workspace; found {len(workspace_uuids)}'
+            # The compatibility provider is a single-workspace row. Extra local
+            # workspaces must not stop startup; this instance does not use it.
+            self.ap.logger.info(
+                'Skipping the fixed LangBot Models provider because this instance has '
+                f'{len(workspace_uuids)} local workspaces.'
             )
+            return
         workspace_uuid = workspace_uuids[0]
 
         # The compatibility Space provider belongs to the OSS singleton
