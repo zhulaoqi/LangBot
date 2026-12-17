@@ -1,5 +1,4 @@
 import { useCurrentWorkspace } from '@/app/infra/http';
-import { systemInfo } from '@/app/infra/http/HttpClient';
 import { useSidebarData } from '@/app/home/components/home-sidebar/SidebarDataContext';
 
 export interface WorkspaceQuotaItem {
@@ -20,6 +19,25 @@ export interface WorkspaceQuotaStatus {
   pipelinesReached: boolean;
   knowledgeBasesReached: boolean;
   extensionsReached: boolean;
+}
+
+function unlimitedQuota(): WorkspaceQuotaItem {
+  return { count: 0, max: -1, reached: false, loading: false, disabled: false };
+}
+
+function unlimitedStatus(): WorkspaceQuotaStatus {
+  const open = unlimitedQuota();
+  return {
+    bots: open,
+    pipelines: open,
+    workflows: open,
+    knowledgeBases: open,
+    extensions: open,
+    botsReached: false,
+    pipelinesReached: false,
+    knowledgeBasesReached: false,
+    extensionsReached: false,
+  };
 }
 
 function quotaItem(
@@ -53,28 +71,19 @@ export function useWorkspaceQuotaStatus(): WorkspaceQuotaStatus {
   } = useSidebarData();
   const currentWorkspace = useCurrentWorkspace();
   const cloud = currentWorkspace?.workspace.source === 'cloud_projection';
-  const limitation = cloud
-    ? currentWorkspace.limitation
-    : systemInfo.limitation;
-  const loaded = quotaDataLoaded && (!cloud || limitation != null);
+  // Self-hosted workspaces have no resource cap and do not read limitation config.
+  if (!cloud) return unlimitedStatus();
+  const limitation = currentWorkspace.limitation;
+  const loaded = quotaDataLoaded && limitation != null;
 
   const botQuota = quotaItem(bots.length, limitation?.max_bots, loaded);
-  // Cloud plans sell one processor quota (pipelines.max) shared by pipelines
-  // and workflows; self-hosted instances keep separate limits.
-  const pipelineQuota = cloud
-    ? quotaItem(pipelines.length, limitation?.max_pipelines, loaded)
-    : quotaItem(
-        pipelines.filter((item) => item.kind !== 'workflow').length,
-        limitation?.max_pipelines,
-        loaded,
-      );
-  const workflowQuota = cloud
-    ? pipelineQuota
-    : quotaItem(
-        pipelines.filter((item) => item.kind === 'workflow').length,
-        limitation?.max_workflows,
-        loaded,
-      );
+  // Cloud plans sell one processor quota shared by pipelines and workflows.
+  const pipelineQuota = quotaItem(
+    pipelines.length,
+    limitation?.max_pipelines,
+    loaded,
+  );
+  const workflowQuota = pipelineQuota;
   const knowledgeBaseQuota = quotaItem(
     knowledgeBases.length,
     limitation?.max_knowledge_bases,
