@@ -27,7 +27,6 @@ import {
 import { cn } from '@/lib/utils';
 import type { CurrentWorkspace } from '@/app/infra/entities/workspace';
 import {
-  cloudDedicatedPlansURL,
   cloudPlanCheckoutURL,
   cloudPlanPlatformIconURL,
   cloudSubscriptionManagementURL,
@@ -747,44 +746,6 @@ export default function CloudPlansDialog({
                     renderCard(plan)
                   );
                 })}
-                <article
-                  data-dedicated-plan
-                  className="flex min-w-0 flex-col rounded-xl border border-dashed p-5"
-                  aria-label={t('cloudPlans.dedicated.title')}
-                >
-                  <h3 className="flex items-center gap-2 font-semibold">
-                    <PlanIcon name="ri-server-line" />
-                    {t('cloudPlans.dedicated.title')}
-                  </h3>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {t('cloudPlans.dedicated.description')}
-                  </p>
-                  <ul className="mt-5 flex-1 space-y-3 text-sm">
-                    {(['isolated', 'publicUrl', 'business'] as const).map(
-                      (point) => (
-                        <li
-                          key={point}
-                          className="flex items-start gap-2 break-words"
-                        >
-                          <Check className="size-4 shrink-0 text-blue-500" />
-                          <span className="min-w-0">
-                            {t(`cloudPlans.dedicated.${point}`)}
-                          </span>
-                        </li>
-                      ),
-                    )}
-                  </ul>
-                  <Button asChild className="mt-6 w-full" variant="outline">
-                    <a
-                      href={cloudDedicatedPlansURL(spaceURL)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {t('cloudPlans.dedicated.cta')}
-                      <ArrowRight className="size-4" />
-                    </a>
-                  </Button>
-                </article>
               </div>
             </TooltipProvider>
           )}

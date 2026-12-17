@@ -36,7 +36,7 @@ import type {
   WorkspaceMembership,
   WorkspaceRole,
 } from '@/app/infra/entities/workspace';
-import { backendClient, systemInfo } from '@/app/infra/http';
+import { backendClient } from '@/app/infra/http';
 import { copyToClipboard } from '@/app/utils/clipboard';
 import {
   PanelBody,
@@ -226,25 +226,6 @@ export default function WorkspaceMembersPanel({ active }: { active: boolean }) {
                   </Button>
                 </div>
               )}
-              {systemInfo?.edition === 'cloud' &&
-                !isCloudProjection &&
-                systemInfo.cloud_service_url && (
-                  <div className="flex flex-col gap-2 rounded-md bg-muted/50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-muted-foreground">
-                      {t('workspace.dedicatedSpaceMembersHint')}
-                    </p>
-                    <Button size="sm" variant="outline" asChild>
-                      <a
-                        href={`${systemInfo.cloud_service_url.replace(/\/+$/, '')}/cloud`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {t('workspace.manageOnSpace')}
-                        <ArrowRight className="size-3.5" />
-                      </a>
-                    </Button>
-                  </div>
-                )}
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Input
                   type="email"

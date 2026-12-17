@@ -1596,7 +1596,9 @@ function AssistantPanel({
                     )?.langbot
                   }
                   topUpUrl={
-                    isWorkspaceOwner && systemInfo.cloud_service_url
+                    systemInfo.edition === 'cloud' &&
+                    isWorkspaceOwner &&
+                    systemInfo.cloud_service_url
                       ? `${systemInfo.cloud_service_url}/profile?tab=billing`
                       : undefined
                   }

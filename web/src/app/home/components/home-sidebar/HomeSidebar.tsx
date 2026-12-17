@@ -1916,7 +1916,10 @@ export default function HomeSidebar({
   const [versionDialogOpen, setVersionDialogOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [cloudPlansOpen, setCloudPlansOpen] = useState(false);
-  const openCloudPlansDialog = useCallback(() => setCloudPlansOpen(true), []);
+  const openCloudPlansDialog = useCallback(() => {
+    if (currentWorkspace?.workspace.source !== 'cloud_projection') return;
+    setCloudPlansOpen(true);
+  }, [currentWorkspace]);
   // Quota views elsewhere (Debug Chat, settings) open the plans dialog here.
   useOpenCloudPlansListener(openCloudPlansDialog);
   // Quota emails link to /home/monitoring?open=plans.
