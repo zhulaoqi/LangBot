@@ -99,17 +99,6 @@ class S3StorageProvider(provider.StorageProvider):
                 self._log_failure('S3 bucket creation', create_error)
                 raise
 
-
-def _bucket_is_absent(error: ClientError) -> bool:
-    code = str(error.response.get('Error', {}).get('Code', ''))
-    status = error.response.get('ResponseMetadata', {}).get('HTTPStatusCode')
-    return code in {'404', 'NoSuchBucket', 'NotFound', '403', 'Forbidden', 'AccessDenied'} or status in {403, 404}
-
-
-def _bucket_already_exists(error: ClientError) -> bool:
-    code = str(error.response.get('Error', {}).get('Code', ''))
-    return code in {'BucketAlreadyOwnedByYou', 'BucketAlreadyExists'}
-
     async def save(
         self,
         key: str,
@@ -243,3 +232,14 @@ def _bucket_already_exists(error: ClientError) -> bool:
                 errors = response.get('Errors', [])
                 if errors:
                     raise RuntimeError(f'S3 directory delete failed for {len(errors)} object(s)')
+
+
+def _bucket_is_absent(error: ClientError) -> bool:
+    code = str(error.response.get('Error', {}).get('Code', ''))
+    status = error.response.get('ResponseMetadata', {}).get('HTTPStatusCode')
+    return code in {'404', 'NoSuchBucket', 'NotFound', '403', 'Forbidden', 'AccessDenied'} or status in {403, 404}
+
+
+def _bucket_already_exists(error: ClientError) -> bool:
+    code = str(error.response.get('Error', {}).get('Code', ''))
+    return code in {'BucketAlreadyOwnedByYou', 'BucketAlreadyExists'}
