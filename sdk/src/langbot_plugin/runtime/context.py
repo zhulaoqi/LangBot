@@ -310,11 +310,12 @@ class RuntimeContext:
         self,
         action_context: ActionContext | dict,
     ) -> ActionContext:
-        """Pin the legacy data/plugins manager to one Workspace/generation.
+        """Pin the legacy data/plugins manager to the first Workspace.
 
         New control handshakes must not call this method. It remains only for
-        the pre-installation-scoped manager. A second Workspace does not move
-        this pin; its installations are tracked separately.
+        the pre-installation-scoped manager. A later Workspace does not move
+        this pin and does not fail the call; its installations are tracked
+        separately.
         """
 
         binding = ActionContext.model_validate(action_context).without_installation()
@@ -323,13 +324,9 @@ class RuntimeContext:
             and binding.instance_uuid != self.runtime_identity.instance_uuid
         ):
             raise ValueError("Workspace binding does not match Runtime instance")
-        if (
-            self._legacy_workspace_binding is not None
-            and self._legacy_workspace_binding != binding
-        ):
-            raise ValueError(
-                "Legacy PluginManager cannot dispatch another Workspace safely"
-            )
+        current = self._legacy_workspace_binding
+        if current is not None and current != binding:
+            return current
         self._legacy_workspace_binding = binding
         self._workspace_binding_ready.set()
         return binding
@@ -362,12 +359,7 @@ class RuntimeContext:
                 raise ValueError("Plugin installation is not present in desired state")
             # The legacy data/plugins tree stays on the first Workspace.
             # Another Workspace's installation is recorded without moving that pin.
-            legacy = ActionContext.model_validate(binding).without_installation()
-            if (
-                self._legacy_workspace_binding is None
-                or self._legacy_workspace_binding == legacy
-            ):
-                self.bind_workspace(binding)
+            self.bind_workspace(binding)
             self._installation_bindings[binding.installation_uuid] = binding
         return binding
 

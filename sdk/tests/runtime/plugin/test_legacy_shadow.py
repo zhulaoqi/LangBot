@@ -71,6 +71,30 @@ def test_managed_installation_does_not_shadow_another_scope(other_scope):
     assert manager.plugins_for_current_scope() == [old, unrelated]
 
 
+def test_another_workspace_does_not_dispatch_the_pinned_tree():
+    manager, old, unrelated = make_manager(binding(installation_uuid="managed"))
+    manager.context.bind_workspace(binding().without_installation())
+    manager.context.control_handler.current_action_context = binding(
+        workspace_uuid="other-workspace",
+        installation_uuid="other",
+    )
+    assert manager.plugins_for_current_scope() == []
+    manager.context.control_handler.current_action_context = binding(
+        placement_generation=2
+    )
+    assert manager.plugins_for_current_scope() == [old, unrelated]
+
+
+def test_second_workspace_keeps_the_first_legacy_pin():
+    context = RuntimeContext()
+    first = context.bind_workspace(binding().without_installation())
+    second = context.bind_workspace(
+        binding(workspace_uuid="other-workspace").without_installation()
+    )
+    assert second == first
+    assert context.workspace_binding.workspace_uuid == "workspace"
+
+
 def test_removing_managed_installation_restores_legacy_visibility():
     manager, old, unrelated = make_manager(binding(installation_uuid="managed"))
     manager._installations.clear()

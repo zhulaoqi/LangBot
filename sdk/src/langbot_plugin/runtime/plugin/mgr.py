@@ -687,6 +687,20 @@ class PluginManager:
             return []
         return [runtime.plugin_container]
 
+    def _current_scope_owns_legacy_tree(self) -> bool:
+        """The on-disk data/plugins tree belongs only to the first Workspace."""
+
+        binding = self._current_control_binding()
+        if binding is None:
+            return True
+        legacy = getattr(self.context, "workspace_binding", None)
+        if legacy is None:
+            return True
+        return (
+            legacy.instance_uuid == binding.instance_uuid
+            and legacy.workspace_uuid == binding.workspace_uuid
+        )
+
     def _plugins_for_current_scope(
         self,
     ) -> list[runtime_plugin_container.PluginContainer]:
@@ -697,6 +711,8 @@ class PluginManager:
                 or getattr(self.context, "runtime_profile", "oss_dev") == "shared"
             ):
                 return self.plugins_for_binding(binding)
+            if not self._current_scope_owns_legacy_tree():
+                return []
             # The OSS bridge is a fallback, not a second copy of an installed
             # plugin. A managed revision owns its identity even while disabled
             # or starting; falling back would run stale code or bypass disable.
@@ -2595,10 +2611,15 @@ class PluginManager:
             raise
         return staging_path.as_posix(), plugin_author, plugin_name, plugin_version
 
+    def _require_legacy_tree(self, plugin_author: str, plugin_name: str) -> None:
+        if not self._current_scope_owns_legacy_tree():
+            raise ValueError(f"Plugin {plugin_author}/{plugin_name} not found")
+
     def _validate_install_target(
         self, plugin_author: str, plugin_name: str, plugin_version: str
     ) -> None:
         """Reject a conflicting installed generation for the same plugin."""
+        self._require_legacy_tree(plugin_author, plugin_name)
         for plugin in self.plugins:
             if (
                 plugin.manifest.metadata.author == plugin_author
@@ -2731,6 +2752,10 @@ class PluginManager:
     async def install_plugin(
         self, source: PluginInstallSource, install_info: dict[str, typing.Any]
     ) -> AsyncGenerator[dict[str, typing.Any], None]:
+        self._require_legacy_tree(
+            str(install_info.get("plugin_author") or ""),
+            str(install_info.get("plugin_name") or ""),
+        )
         yield {"current_action": "downloading plugin package"}
 
         if source == PluginInstallSource.LOCAL:
@@ -3182,6 +3207,7 @@ class PluginManager:
         plugin_author: str,
         plugin_name: str,
     ):
+        self._require_legacy_tree(plugin_author, plugin_name)
         for plugin in self.plugins:
             if (
                 plugin.manifest.metadata.author == plugin_author
@@ -3243,6 +3269,7 @@ class PluginManager:
         plugin_author: str,
         plugin_name: str,
     ):
+        self._require_legacy_tree(plugin_author, plugin_name)
         for plugin in self.plugins:
             if (
                 plugin.manifest.metadata.author == plugin_author
@@ -3295,6 +3322,7 @@ class PluginManager:
         plugin_author: str,
         plugin_name: str,
     ):
+        self._require_legacy_tree(plugin_author, plugin_name)
         for plugin in self.plugins:
             if (
                 plugin.manifest.metadata.author == plugin_author
