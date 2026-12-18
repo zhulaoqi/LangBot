@@ -462,12 +462,15 @@ async def marketplace_search(ap, context, payload):
     from ....plugin.local_registry import is_local_registry, search_plugins
 
     if is_local_registry(ap):
+        from ....plugin import marketplace_installs
+
         result = search_plugins(
             ap,
             query=payload.query or '',
             component=getattr(payload, 'component_filter', None) or '',
             page=payload.page,
             page_size=payload.page_size,
+            install_counts=await marketplace_installs.counts(ap),
         )
         return {
             'plugins': [

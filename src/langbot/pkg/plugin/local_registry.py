@@ -285,6 +285,16 @@ def apply_like_counts(plugins: list[dict], counts: dict[tuple[str, str, str], in
         plugin['hot_score'] = int(plugin.get('install_count') or 0) + int(plugin.get('like_count') or 0)
 
 
+def apply_install_counts(plugins: list[dict], counts: dict[tuple[str, str, str], int]) -> None:
+    """Replace any copied Space total with installs recorded on this instance."""
+
+    for plugin in plugins:
+        key = (str(plugin.get('type') or 'plugin'), str(plugin['author']), str(plugin['name']))
+        installs = int(counts.get(key, 0))
+        plugin['install_count'] = installs
+        plugin['hot_score'] = installs + int(plugin.get('like_count') or 0)
+
+
 def search_plugins(
     ap,
     *,
@@ -295,6 +305,7 @@ def search_plugins(
     sort_by: str = 'hot_score',
     sort_order: str = 'DESC',
     like_counts: dict[tuple[str, str, str], int] | None = None,
+    install_counts: dict[tuple[str, str, str], int] | None = None,
     page: int = 1,
     page_size: int = 24,
     records: list[dict] | None = None,
@@ -308,6 +319,7 @@ def search_plugins(
         source = [item for item in source if str(item.get('type') or 'plugin') == kind]
     matched = [_public(item) for item in source if _matches(item, query, component, selected, usage)]
     apply_like_counts(matched, like_counts or {})
+    apply_install_counts(matched, install_counts or {})
     reverse = str(sort_order or 'DESC').upper() != 'ASC'
     matched.sort(key=lambda item: (_sort_value(item, sort_by), str(item.get('name') or '')), reverse=reverse)
     page = max(int(page or 1), 1)
@@ -330,9 +342,11 @@ def recommendation_lists(
     ap,
     like_counts: dict[tuple[str, str, str], int] | None = None,
     records: list[dict] | None = None,
+    install_counts: dict[tuple[str, str, str], int] | None = None,
 ) -> list[dict]:
     plugins = [_public(item) for item in (_discover(package_root(ap)) if records is None else records)]
     apply_like_counts(plugins, like_counts or {})
+    apply_install_counts(plugins, install_counts or {})
     lists = []
     for index, component in enumerate(_LIST_ORDER):
         members = [plugin for plugin in plugins if component in (plugin.get('components') or {})]

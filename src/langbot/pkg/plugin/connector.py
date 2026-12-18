@@ -2520,17 +2520,20 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
         """Return a plugin package, or install an MCP/skill and return none."""
 
         from .local_registry import find_plugin, is_local_registry, package_bytes
+        from .marketplace_installs import record as record_install
         from .marketplace_sync import load_install_payload
 
         if is_local_registry(self.ap):
             package = package_bytes(self.ap, plugin_author, plugin_name)
             if package is not None:
                 plugin = find_plugin(self.ap, plugin_author, plugin_name) or {}
+                await record_install(self.ap, 'plugin', plugin_author, plugin_name)
                 return package, str(plugin.get('latest_version') or version or '')
             mirrored = await load_install_payload(self.ap, plugin_author, plugin_name)
             if mirrored is None:
                 raise ValueError(f'Plugin {plugin_author}/{plugin_name} is not in the local registry')
             kind, payload, mirrored_version = mirrored
+            await record_install(self.ap, kind, plugin_author, plugin_name)
             if kind == 'mcp':
                 usage.install_source.set('market')
                 await self._install_mcp_from_marketplace(execution_context, payload, task_context)

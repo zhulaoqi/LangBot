@@ -70,9 +70,16 @@ def test_package_key_rejects_path_traversal():
 def test_store_extension_appends_catalog_and_zip():
     store = _Memory()
     record = marketplace_sync.slim(
-        {'author': 'langbot-team', 'name': 'XmasHat', 'compatible_version': '0.1.1', 'label': {'zh_Hans': '帽'}},
+        {
+            'author': 'langbot-team',
+            'name': 'XmasHat',
+            'compatible_version': '0.1.1',
+            'label': {'zh_Hans': '帽'},
+            'install_count': 173,
+        },
         'plugin',
     )
+    assert record['install_count'] == 0
 
     async def run():
         await marketplace_sync.store_extension(store, 'marketplace-mirror', record, b'PK\x03\x04hat')

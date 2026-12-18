@@ -95,6 +95,10 @@ def test_local_market_filters_sorts_and_groups(tmp_path: Path):
     ranked = local_registry.search_plugins(ap, sort_by='like_count', like_counts=counts)
     assert [item['name'] for item in ranked['plugins']] == ['Rag', 'Agent']
     assert ranked['plugins'][0]['hot_score'] == 3
+    ranked['plugins'][0]['install_count'] = 173
+    local_registry.apply_install_counts(ranked['plugins'], {('plugin', 'yeahmobi', 'Rag'): 2})
+    assert ranked['plugins'][0]['install_count'] == 2
+    assert ranked['plugins'][0]['hot_score'] == 5
 
     tagged = local_registry.search_plugins(ap, tags_filter=['推荐'])
     assert [item['name'] for item in tagged['plugins']] == ['Agent']

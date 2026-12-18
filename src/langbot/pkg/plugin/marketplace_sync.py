@@ -138,7 +138,9 @@ def slim(raw: dict, kind: str) -> dict:
         'icon': raw.get('icon') if isinstance(raw.get('icon'), str) else '',
         'repository': raw.get('repository') if isinstance(raw.get('repository'), str) else '',
         'tags': tags,
-        'install_count': int(raw.get('install_count') or 0),
+        # Space publishes its own global install total. This catalog only
+        # stores a package; the number shown later is counted on this instance.
+        'install_count': 0,
         'like_count': int(raw.get('like_count') or 0),
         'latest_version': version,
         'compatible_version': version,

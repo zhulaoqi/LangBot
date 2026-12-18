@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import quart
 
-from .....plugin import local_registry, marketplace_likes, marketplace_sync
+from .....plugin import local_registry, marketplace_installs, marketplace_likes, marketplace_sync
 from ...authz import Permission
 from .. import group
 
@@ -147,6 +147,7 @@ class PluginRegistryGroup(group.RouterGroup):
                     package = mirrored[1]
             if package is None:
                 return self.http_status(404, -1, 'plugin not found')
+            await marketplace_installs.record(self.ap, 'plugin', author, plugin_name)
             return quart.Response(package, mimetype='application/zip')
 
         @self.route('/plugins/<author>/<plugin_name>', methods=['GET'], auth_type=group.AuthType.NONE)
@@ -159,6 +160,7 @@ class PluginRegistryGroup(group.RouterGroup):
             public = marketplace_sync.public_record(plugin)
             counts = await marketplace_likes.counts(self.ap)
             local_registry.apply_like_counts([public], counts)
+            local_registry.apply_install_counts([public], await marketplace_installs.counts(self.ap))
             return self.success(data={'plugin': public})
 
         @self.route('/tags', methods=['GET'], auth_type=group.AuthType.NONE)
@@ -169,8 +171,9 @@ class PluginRegistryGroup(group.RouterGroup):
         @self.route('/recommendation-lists', methods=['GET'], auth_type=group.AuthType.NONE)
         async def recommendation_lists():
             counts = await marketplace_likes.counts(self.ap)
+            installs = await marketplace_installs.counts(self.ap)
             records = await marketplace_sync.combined_records(self.ap)
-            return self.success(data={'lists': local_registry.recommendation_lists(self.ap, counts, records)})
+            return self.success(data={'lists': local_registry.recommendation_lists(self.ap, counts, records, installs)})
 
         @self.route('/extensions/likes/status', methods=['POST'], auth_type=group.AuthType.NONE)
         async def like_status():
@@ -230,6 +233,7 @@ async def _catalog(
     payload = body or {}
     tags = payload.get('tags_filter') or []
     counts = await marketplace_likes.counts(ap)
+    installs = await marketplace_installs.counts(ap)
     records = await marketplace_sync.combined_records(ap)
     return local_registry.search_plugins(
         ap,
@@ -240,6 +244,7 @@ async def _catalog(
         sort_by=str(payload.get('sort_by') or 'hot_score'),
         sort_order=str(payload.get('sort_order') or 'DESC'),
         like_counts=counts,
+        install_counts=installs,
         page=int(page if page is not None else payload.get('page') or 1),
         page_size=int(page_size if page_size is not None else payload.get('page_size') or 24),
         records=records,
