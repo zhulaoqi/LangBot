@@ -13,6 +13,23 @@ from .....provider.tools.loaders.mcp_policy import stdio_mcp_enabled
 from .....workspace.invitation_delivery import InvitationDeliveryService
 
 
+def _cloud_service_url(ap) -> str:
+    """Where the web market client loads plugins.
+
+    A local registry is served by this process, so the client stays on the
+    same origin and never opens LangBot Space.
+    """
+
+    from .....plugin.local_registry import is_local_registry
+
+    if is_local_registry(ap):
+        return ''
+    return ap.instance_config.data.get('space', {}).get(
+        'web_url',
+        ap.instance_config.data.get('space', {}).get('url', 'https://space.langbot.app'),
+    )
+
+
 SYSTEM_CAPABILITY_OPERATIONS = (
     'operation.invoke',
     'operation.stream',
@@ -254,12 +271,7 @@ class SystemRouterGroup(group.RouterGroup):
                     'enable_marketplace': self.ap.instance_config.data.get('plugin', {}).get(
                         'enable_marketplace', True
                     ),
-                    'cloud_service_url': (
-                        self.ap.instance_config.data.get('space', {}).get(
-                            'web_url',
-                            self.ap.instance_config.data.get('space', {}).get('url', 'https://space.langbot.app'),
-                        )
-                    ),
+                    'cloud_service_url': _cloud_service_url(self.ap),
                     'allow_modify_login_info': self.ap.instance_config.data.get('system', {}).get(
                         'allow_modify_login_info', True
                     ),

@@ -1,0 +1,226 @@
+"""Plugins installed from this checkout, not from LangBot Space.
+
+Point ``plugin.package_root`` at a directory of plugin source trees (the
+repository ``plugins/`` directory is the usual one). The market list and the
+installer read that directory. Nothing here contacts space.langbot.app.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+
+_SKIP_DIRS = {
+    '.git',
+    '.mypy_cache',
+    '.pytest_cache',
+    '.venv',
+    '__pycache__',
+    'build',
+    'dist',
+    'node_modules',
+    'venv',
+}
+_README_NAMES = {
+    'zh-Hans': ('readme/README_zh_Hans.md', 'README.md'),
+    'zh_Hans': ('readme/README_zh_Hans.md', 'README.md'),
+    'zh-Hant': ('readme/README_zh_Hant.md', 'README.md'),
+    'zh_Hant': ('readme/README_zh_Hant.md', 'README.md'),
+    'en-US': ('readme/README_en_US.md', 'README.md'),
+    'en_US': ('readme/README_en_US.md', 'README.md'),
+    'ja-JP': ('readme/README_ja_JP.md', 'README.md'),
+    'ja_JP': ('readme/README_ja_JP.md', 'README.md'),
+}
+
+
+def plugin_settings(ap) -> dict:
+    data = getattr(getattr(ap, 'instance_config', None), 'data', None) or {}
+    plugin = data.get('plugin') or {}
+    return plugin if isinstance(plugin, dict) else {}
+
+
+def is_local_registry(ap) -> bool:
+    return str(plugin_settings(ap).get('registry') or '').strip().lower() == 'local'
+
+
+def package_root(ap) -> Path:
+    configured = str(plugin_settings(ap).get('package_root') or '').strip()
+    if configured:
+        path = Path(configured)
+        return path if path.is_absolute() else Path.cwd() / path
+    checkout = Path.cwd() / 'plugins'
+    if (checkout / 'catalog.json').is_file():
+        return checkout
+    return Path.cwd() / 'data' / 'plugin-registry'
+
+
+def _load_manifest(path: Path) -> dict | None:
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding='utf-8'))
+    except OSError:
+        return None
+    if not isinstance(loaded, dict) or loaded.get('kind') != 'Plugin':
+        return None
+    metadata = loaded.get('metadata')
+    if not isinstance(metadata, dict) or not metadata.get('author') or not metadata.get('name'):
+        return None
+    return loaded
+
+
+def _component_counts(manifest: dict) -> dict[str, int]:
+    components = (manifest.get('spec') or {}).get('components') or {}
+    if not isinstance(components, dict):
+        return {}
+    counts: dict[str, int] = {}
+    for kind, body in components.items():
+        count = 1
+        if isinstance(body, dict):
+            files = body.get('fromFiles') or body.get('fromDirs') or []
+            if isinstance(files, list) and files:
+                count = len(files)
+        counts[str(kind)] = count
+    return counts
+
+
+def _record(manifest: dict, directory: Path) -> dict:
+    metadata = manifest['metadata']
+    author = str(metadata['author'])
+    name = str(metadata['name'])
+    modified = datetime.fromtimestamp(directory.stat().st_mtime, timezone.utc).isoformat()
+    return {
+        'plugin_id': f'{author}/{name}',
+        'author': author,
+        'name': name,
+        'label': metadata.get('label') or {'en_US': name, 'zh_Hans': name},
+        'description': metadata.get('description') or {},
+        'icon': metadata.get('icon') or '',
+        'repository': metadata.get('repository') or '',
+        'tags': metadata.get('tags') if isinstance(metadata.get('tags'), list) else [],
+        'install_count': 0,
+        'latest_version': str(metadata.get('version') or '0.0.0'),
+        'compatible_version': str(metadata.get('version') or '0.0.0'),
+        'components': _component_counts(manifest),
+        'status': 'live',
+        'created_at': modified,
+        'updated_at': modified,
+        'type': 'plugin',
+        '_directory': directory,
+    }
+
+
+def _discover(root: Path) -> list[dict]:
+    if not root.is_dir():
+        return []
+    found: list[tuple[str, dict]] = []
+    catalog = root / 'catalog.json'
+    if catalog.is_file():
+        try:
+            entries = json.loads(catalog.read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError):
+            entries = []
+        if isinstance(entries, list):
+            for entry in entries:
+                if not isinstance(entry, dict) or not entry.get('path'):
+                    continue
+                directory = (root / str(entry['path'])).resolve()
+                manifest = _load_manifest(directory / 'manifest.yaml')
+                if manifest is not None:
+                    found.append((str(entry['path']), _record(manifest, directory)))
+    if not found:
+        for manifest_path in sorted(root.rglob('manifest.yaml')):
+            if any(part in _SKIP_DIRS for part in manifest_path.parts):
+                continue
+            manifest = _load_manifest(manifest_path)
+            if manifest is None:
+                continue
+            directory = manifest_path.parent
+            found.append((str(directory.relative_to(root)), _record(manifest, directory)))
+    plugins = []
+    for index, (_, record) in enumerate(found, start=1):
+        public = {key: value for key, value in record.items() if key != '_directory'}
+        public['id'] = index
+        public['_directory'] = record['_directory']
+        plugins.append(public)
+    return plugins
+
+
+def _public(record: dict) -> dict:
+    return {key: value for key, value in record.items() if not key.startswith('_')}
+
+
+def _matches(record: dict, query: str, component: str) -> bool:
+    if component and component not in (record.get('components') or {}):
+        return False
+    if not query:
+        return True
+    haystack = ' '.join(
+        [
+            str(record.get('author') or ''),
+            str(record.get('name') or ''),
+            str(record.get('plugin_id') or ''),
+            json.dumps(record.get('label') or {}, ensure_ascii=False),
+            json.dumps(record.get('description') or {}, ensure_ascii=False),
+        ]
+    ).lower()
+    return query.lower() in haystack
+
+
+def list_plugins(ap) -> list[dict]:
+    return [_public(item) for item in _discover(package_root(ap))]
+
+
+def search_plugins(ap, *, query: str = '', component: str = '', page: int = 1, page_size: int = 24) -> dict:
+    matched = [_public(item) for item in _discover(package_root(ap)) if _matches(item, query, component)]
+    page = max(int(page or 1), 1)
+    page_size = max(int(page_size or 24), 1)
+    start = (page - 1) * page_size
+    return {'plugins': matched[start : start + page_size], 'total': len(matched)}
+
+
+def find_plugin(ap, author: str, name: str) -> dict | None:
+    for item in _discover(package_root(ap)):
+        if item['author'] == author and item['name'] == name:
+            return item
+    return None
+
+
+def readme_text(ap, author: str, name: str, language: str = 'zh-Hans') -> str | None:
+    plugin = find_plugin(ap, author, name)
+    if plugin is None:
+        return None
+    directory: Path = plugin['_directory']
+    for relative in _README_NAMES.get(language, ()) + ('README.md',):
+        candidate = directory / relative
+        if candidate.is_file():
+            return candidate.read_text(encoding='utf-8')
+    return ''
+
+
+def icon_file(ap, author: str, name: str) -> Path | None:
+    plugin = find_plugin(ap, author, name)
+    if plugin is None:
+        return None
+    icon = str(plugin.get('icon') or '')
+    if not icon or '://' in icon:
+        return None
+    candidate = plugin['_directory'] / icon
+    return candidate if candidate.is_file() else None
+
+
+def package_bytes(ap, author: str, name: str) -> bytes | None:
+    plugin = find_plugin(ap, author, name)
+    if plugin is None:
+        return None
+    directory: Path = plugin['_directory']
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in directory.rglob('*'):
+            if not path.is_file() or any(part in _SKIP_DIRS for part in path.relative_to(directory).parts):
+                continue
+            archive.write(path, path.relative_to(directory).as_posix())
+    return buffer.getvalue()

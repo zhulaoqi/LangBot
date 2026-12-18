@@ -33,6 +33,7 @@ RUN pip install --no-cache-dir --index-url "${PYPI_INDEX_URL}" uv \
 # Installing the project itself is a separate layer. A lockfile hit stays
 # cached when only src or main.py changes.
 COPY src ./src
+COPY plugins ./plugins
 COPY main.py ./
 RUN uv sync --frozen --no-dev --default-index "${PYPI_INDEX_URL}"
 

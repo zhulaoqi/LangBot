@@ -1,0 +1,119 @@
+"""Marketplace-shaped routes backed by the local plugin directory."""
+
+from __future__ import annotations
+
+import quart
+
+from .....plugin import local_registry
+from .. import group
+
+
+@group.group_class('plugin_registry', '/api/v1/marketplace')
+class PluginRegistryGroup(group.RouterGroup):
+    async def initialize(self) -> None:
+        @self.route('/plugins', methods=['GET'], auth_type=group.AuthType.NONE)
+        async def plugins():
+            page = int(quart.request.args.get('page') or 1)
+            page_size = int(quart.request.args.get('page_size') or 100)
+            result = local_registry.search_plugins(self.ap, page=page, page_size=page_size)
+            return self.success(data=result)
+
+        @self.route('/plugins/search', methods=['POST'], auth_type=group.AuthType.NONE)
+        async def plugin_search():
+            return self.success(data=await _search(self.ap))
+
+        @self.route('/extensions/search', methods=['POST'], auth_type=group.AuthType.NONE)
+        async def extension_search():
+            body = await _body()
+            result = local_registry.search_plugins(
+                self.ap,
+                query=str(body.get('query') or ''),
+                component=str(body.get('component_filter') or ''),
+                page=int(body.get('page') or 1),
+                page_size=int(body.get('page_size') or 24),
+            )
+            return self.success(data={'extensions': result['plugins'], 'total': result['total']})
+
+        @self.route('/mcps/search', methods=['POST'], auth_type=group.AuthType.NONE)
+        async def mcp_search():
+            return self.success(data={'mcps': [], 'total': 0})
+
+        @self.route('/skills/search', methods=['POST'], auth_type=group.AuthType.NONE)
+        async def skill_search():
+            return self.success(data={'skills': [], 'total': 0})
+
+        @self.route(
+            '/plugins/<author>/<plugin_name>/resources/README',
+            methods=['GET'],
+            auth_type=group.AuthType.NONE,
+        )
+        async def readme(author: str, plugin_name: str):
+            text = local_registry.readme_text(
+                self.ap,
+                author,
+                plugin_name,
+                str(quart.request.args.get('language') or 'zh-Hans'),
+            )
+            if text is None:
+                return self.http_status(404, -1, 'plugin not found')
+            return self.success(data={'readme': text})
+
+        @self.route(
+            '/plugins/<author>/<plugin_name>/resources/icon',
+            methods=['GET'],
+            auth_type=group.AuthType.NONE,
+        )
+        async def icon(author: str, plugin_name: str):
+            path = local_registry.icon_file(self.ap, author, plugin_name)
+            if path is None:
+                return self.http_status(404, -1, 'icon not found')
+            return await quart.send_file(path)
+
+        @self.route(
+            '/plugins/<author>/<plugin_name>/versions',
+            methods=['GET'],
+            auth_type=group.AuthType.NONE,
+        )
+        async def versions(author: str, plugin_name: str):
+            plugin = local_registry.find_plugin(self.ap, author, plugin_name)
+            if plugin is None:
+                return self.http_status(404, -1, 'plugin not found')
+            version = plugin['latest_version']
+            return self.success(
+                data={'versions': [{'version': version, 'compatible': True, 'created_at': plugin['updated_at']}]}
+            )
+
+        @self.route(
+            '/plugins/download/<author>/<plugin_name>/<version>',
+            methods=['GET'],
+            auth_type=group.AuthType.NONE,
+        )
+        async def download(author: str, plugin_name: str, version: str):
+            del version
+            package = local_registry.package_bytes(self.ap, author, plugin_name)
+            if package is None:
+                return self.http_status(404, -1, 'plugin not found')
+            return quart.Response(package, mimetype='application/zip')
+
+        @self.route('/plugins/<author>/<plugin_name>', methods=['GET'], auth_type=group.AuthType.NONE)
+        async def detail(author: str, plugin_name: str):
+            plugin = local_registry.find_plugin(self.ap, author, plugin_name)
+            if plugin is None:
+                return self.http_status(404, -1, 'plugin not found')
+            return self.success(data={'plugin': {key: value for key, value in plugin.items() if key != '_directory'}})
+
+
+async def _body() -> dict:
+    payload = await quart.request.get_json(silent=True)
+    return payload if isinstance(payload, dict) else {}
+
+
+async def _search(ap) -> dict:
+    body = await _body()
+    return local_registry.search_plugins(
+        ap,
+        query=str(body.get('query') or ''),
+        component=str(body.get('component_filter') or ''),
+        page=int(body.get('page') or 1),
+        page_size=int(body.get('page_size') or 24),
+    )

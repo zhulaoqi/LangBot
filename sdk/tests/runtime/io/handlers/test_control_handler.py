@@ -11,7 +11,6 @@ from langbot_plugin.entities.io.actions.enums import (
     LangBotToRuntimeAction,
 )
 from langbot_plugin.runtime.io.handlers.control import ControlConnectionHandler
-from langbot_plugin.runtime.settings import settings as runtime_settings
 from langbot_plugin.entities.io.context import (
     ActionContext,
     InstallationBinding,
@@ -375,13 +374,10 @@ async def test_control_handler_get_plugin_info_returns_match_or_none():
     assert missing["data"]["plugin"] is None
 
 
-async def test_control_handler_set_runtime_config_updates_cloud_service_url(
-    monkeypatch,
-):
+async def test_control_handler_ignores_marketplace_url():
     handler, _manager = _handler(configured=False)
-    monkeypatch.setattr(runtime_settings, "cloud_service_url", "https://old.example")
     config = TEST_RUNTIME_CONFIG.model_copy(
-        update={"cloud_service_url": "https://space.example"}
+        update={"cloud_service_url": "https://space.langbot.app"}
     )
 
     async with ProtocolSession(handler) as session:
@@ -392,7 +388,6 @@ async def test_control_handler_set_runtime_config_updates_cloud_service_url(
         )
 
     assert response["data"] == {"event_batch": True, "log_trace": True}
-    assert runtime_settings.cloud_service_url == "https://space.example"
     assert handler.context.runtime_identity == TEST_RUNTIME_IDENTITY
     assert handler.context.worker_policy == TEST_WORKER_POLICY
     assert handler.context.workspace_binding is None

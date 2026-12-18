@@ -23,7 +23,9 @@ docs/.waku/
 docs/content/
 docs/public/
 
-plugins/
+plugins/**/node_modules
+plugins/**/.venv
+plugins/**/__pycache__
 # Core installs the runtime SDK from the same checkout.
 sdk/tests/
 sdk/examples/

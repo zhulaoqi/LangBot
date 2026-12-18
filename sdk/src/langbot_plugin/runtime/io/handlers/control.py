@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import math
 from pathlib import Path
 from typing import Any, AsyncGenerator
@@ -27,9 +26,6 @@ from langbot_plugin.api.entities.builtin.command.context import ExecuteContext
 from langbot_plugin.runtime.plugin import mgr as plugin_mgr_module
 from langbot_plugin.runtime.io.handler import FILE_STORAGE_DIR
 from langbot_plugin.storage import collect_storage_directories, storage_total_bytes
-
-logger = logging.getLogger(__name__)
-
 
 INSTANCE_SCOPED_CONTROL_ACTIONS = frozenset(
     {
@@ -860,17 +856,8 @@ class ControlConnectionHandler(handler.Handler):
             config.runtime_profile,
         )
         self._runtime_configured = True
-
-        # LangBot pushes its configured marketplace URL so this Runtime uses
-        # the same trusted source without maintaining another config source.
-        if config.cloud_service_url:
-            from langbot_plugin.runtime.settings import settings as runtime_settings
-
-            runtime_settings.cloud_service_url = config.cloud_service_url
-            logger.info(
-                "Runtime cloud_service_url set by LangBot: %s",
-                runtime_settings.cloud_service_url,
-            )
+        # cloud_service_url is accepted on the handshake for older LangBot
+        # peers and then discarded. This process does not call that host.
         return config
 
     def _authorize_legacy_file_chunk(

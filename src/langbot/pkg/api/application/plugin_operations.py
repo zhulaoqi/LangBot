@@ -450,11 +450,33 @@ def _marketplace_url(ap) -> str:
     data = ap.instance_config.data
     if not data.get('plugin', {}).get('enable_marketplace', True):
         _fail('marketplace_disabled', 'The plugin marketplace is disabled on this instance', 503)
+    from ....plugin.local_registry import is_local_registry
+
+    if is_local_registry(ap):
+        return ''
     return data.get('space', {}).get('url', 'https://space.langbot.app').rstrip('/')
 
 
 async def marketplace_search(ap, context, payload):
     await ap.plugin_connector.validate_workspace_context(context)
+    from ....plugin.local_registry import is_local_registry, search_plugins
+
+    if is_local_registry(ap):
+        result = search_plugins(
+            ap,
+            query=payload.query or '',
+            component=getattr(payload, 'component_filter', None) or '',
+            page=payload.page,
+            page_size=payload.page_size,
+        )
+        return {
+            'plugins': [
+                {key: item[key] for key in _MARKETPLACE_RESULT_FIELDS if key in item} for item in result['plugins']
+            ],
+            'total': result['total'],
+            'page': payload.page,
+            'page_size': payload.page_size,
+        }
     body = payload.model_dump(exclude_none=True)
     from langbot import __version__
 
@@ -489,6 +511,18 @@ async def marketplace_search(ap, context, payload):
 
 async def marketplace_readme(ap, context, payload):
     await ap.plugin_connector.validate_workspace_context(context)
+    from ....plugin.local_registry import is_local_registry, readme_text
+
+    if is_local_registry(ap):
+        readme = readme_text(ap, payload.author, payload.plugin_name, payload.language or 'zh-Hans')
+        if readme is None:
+            _fail('marketplace_plugin_not_found', 'The plugin is not on the marketplace', 404)
+        end = payload.start + MARKETPLACE_README_CHARS
+        return {
+            'readme': readme[payload.start : end],
+            'total_chars': len(readme),
+            'next_start': end if end < len(readme) else None,
+        }
     url = f'{_marketplace_url(ap)}/api/v1/marketplace/plugins/{payload.author}/{payload.plugin_name}/resources/README'
     try:
         async with httpx.AsyncClient(
