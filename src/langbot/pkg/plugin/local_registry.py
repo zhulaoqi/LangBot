@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import uuid
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,6 +27,19 @@ _SKIP_DIRS = {
     'node_modules',
     'venv',
 }
+_COMPONENT_LABELS = {
+    'KnowledgeEngine': {'en_US': 'Knowledge', 'zh_Hans': '知识库'},
+    'Runner': {'en_US': 'Agents', 'zh_Hans': '智能体'},
+    'Tool': {'en_US': 'Tools', 'zh_Hans': '工具'},
+    'Command': {'en_US': 'Commands', 'zh_Hans': '命令'},
+    'EventListener': {'en_US': 'Events', 'zh_Hans': '事件'},
+    'Parser': {'en_US': 'Parsers', 'zh_Hans': '解析'},
+    'KnowledgeRetriever': {'en_US': 'Retrievers', 'zh_Hans': '检索'},
+    'Page': {'en_US': 'Pages', 'zh_Hans': '页面'},
+    'Webhook': {'en_US': 'Webhooks', 'zh_Hans': 'Webhook'},
+}
+_LIST_ORDER = list(_COMPONENT_LABELS)
+
 _README_NAMES = {
     'zh-Hans': ('readme/README_zh_Hans.md', 'README.md'),
     'zh_Hans': ('readme/README_zh_Hans.md', 'README.md'),
@@ -87,7 +101,21 @@ def _component_counts(manifest: dict) -> dict[str, int]:
     return counts
 
 
-def _record(manifest: dict, directory: Path) -> dict:
+def _tags(manifest: dict, extra: list[str] | None = None) -> list[str]:
+    metadata = manifest.get('metadata') or {}
+    raw = metadata.get('tags')
+    tags = [str(item) for item in raw if str(item).strip()] if isinstance(raw, list) else []
+    components = (manifest.get('spec') or {}).get('components') or {}
+    if isinstance(components, dict):
+        tags.extend(str(kind) for kind in components if str(kind) not in tags)
+    for item in extra or []:
+        text = str(item).strip()
+        if text and text not in tags:
+            tags.append(text)
+    return tags
+
+
+def _record(manifest: dict, directory: Path, extra_tags: list[str] | None = None) -> dict:
     metadata = manifest['metadata']
     author = str(metadata['author'])
     name = str(metadata['name'])
@@ -100,8 +128,10 @@ def _record(manifest: dict, directory: Path) -> dict:
         'description': metadata.get('description') or {},
         'icon': metadata.get('icon') or '',
         'repository': metadata.get('repository') or '',
-        'tags': metadata.get('tags') if isinstance(metadata.get('tags'), list) else [],
+        'tags': _tags(manifest, extra_tags),
         'install_count': 0,
+        'like_count': 0,
+        'hot_score': 0,
         'latest_version': str(metadata.get('version') or '0.0.0'),
         'compatible_version': str(metadata.get('version') or '0.0.0'),
         'components': _component_counts(manifest),
@@ -130,7 +160,8 @@ def _discover(root: Path) -> list[dict]:
                 directory = (root / str(entry['path'])).resolve()
                 manifest = _load_manifest(directory / 'manifest.yaml')
                 if manifest is not None:
-                    found.append((str(entry['path']), _record(manifest, directory)))
+                    category = [str(entry['category'])] if entry.get('category') else None
+                    found.append((str(entry['path']), _record(manifest, directory, category)))
     if not found:
         for manifest_path in sorted(root.rglob('manifest.yaml')):
             if any(part in _SKIP_DIRS for part in manifest_path.parts):
@@ -153,9 +184,13 @@ def _public(record: dict) -> dict:
     return {key: value for key, value in record.items() if not key.startswith('_')}
 
 
-def _matches(record: dict, query: str, component: str) -> bool:
+def _matches(record: dict, query: str, component: str, tags_filter: list[str] | None = None) -> bool:
     if component and component not in (record.get('components') or {}):
         return False
+    if tags_filter:
+        owned = set(record.get('tags') or [])
+        if not any(tag in owned for tag in tags_filter):
+            return False
     if not query:
         return True
     haystack = ' '.join(
@@ -174,12 +209,76 @@ def list_plugins(ap) -> list[dict]:
     return [_public(item) for item in _discover(package_root(ap))]
 
 
-def search_plugins(ap, *, query: str = '', component: str = '', page: int = 1, page_size: int = 24) -> dict:
-    matched = [_public(item) for item in _discover(package_root(ap)) if _matches(item, query, component)]
+def _sort_value(record: dict, sort_by: str):
+    if sort_by == 'hot_score':
+        return int(record.get('install_count') or 0) + int(record.get('like_count') or 0)
+    if sort_by in ('install_count', 'like_count'):
+        return int(record.get(sort_by) or 0)
+    return str(record.get(sort_by) or '')
+
+
+def apply_like_counts(plugins: list[dict], counts: dict[tuple[str, str, str], int]) -> None:
+    for plugin in plugins:
+        key = (str(plugin.get('type') or 'plugin'), str(plugin['author']), str(plugin['name']))
+        likes = int(counts.get(key, 0))
+        plugin['like_count'] = likes
+        plugin['hot_score'] = int(plugin.get('install_count') or 0) + likes
+
+
+def search_plugins(
+    ap,
+    *,
+    query: str = '',
+    component: str = '',
+    tags_filter: list[str] | None = None,
+    sort_by: str = 'hot_score',
+    sort_order: str = 'DESC',
+    like_counts: dict[tuple[str, str, str], int] | None = None,
+    page: int = 1,
+    page_size: int = 24,
+) -> dict:
+    selected = [str(tag) for tag in (tags_filter or []) if str(tag).strip()]
+    matched = [
+        _public(item)
+        for item in _discover(package_root(ap))
+        if _matches(item, query, component, selected)
+    ]
+    apply_like_counts(matched, like_counts or {})
+    reverse = str(sort_order or 'DESC').upper() != 'ASC'
+    matched.sort(key=lambda item: (_sort_value(item, sort_by), str(item.get('name') or '')), reverse=reverse)
     page = max(int(page or 1), 1)
     page_size = max(int(page_size or 24), 1)
     start = (page - 1) * page_size
     return {'plugins': matched[start : start + page_size], 'total': len(matched)}
+
+
+def marketplace_tags(ap) -> list[dict]:
+    seen: list[str] = []
+    for plugin in _discover(package_root(ap)):
+        for tag in plugin.get('tags') or []:
+            if tag not in seen:
+                seen.append(tag)
+    return [{'tag': tag, 'display_name': _COMPONENT_LABELS.get(tag, {'en_US': tag, 'zh_Hans': tag})} for tag in seen]
+
+
+def recommendation_lists(ap, like_counts: dict[tuple[str, str, str], int] | None = None) -> list[dict]:
+    plugins = [_public(item) for item in _discover(package_root(ap))]
+    apply_like_counts(plugins, like_counts or {})
+    lists = []
+    for index, component in enumerate(_LIST_ORDER):
+        members = [plugin for plugin in plugins if component in (plugin.get('components') or {})]
+        if not members:
+            continue
+        members.sort(key=lambda item: int(item.get('hot_score') or 0), reverse=True)
+        lists.append(
+            {
+                'uuid': str(uuid.uuid5(uuid.NAMESPACE_URL, f'langbot:local-market:{component}')),
+                'label': _COMPONENT_LABELS[component],
+                'sort_order': index,
+                'plugins': members,
+            }
+        )
+    return lists
 
 
 def find_plugin(ap, author: str, name: str) -> dict | None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import quart
 
-from .....plugin import local_registry
+from .....plugin import local_registry, marketplace_likes
 from .. import group
 
 
@@ -15,7 +15,7 @@ class PluginRegistryGroup(group.RouterGroup):
         async def plugins():
             page = int(quart.request.args.get('page') or 1)
             page_size = int(quart.request.args.get('page_size') or 100)
-            result = local_registry.search_plugins(self.ap, page=page, page_size=page_size)
+            result = await _catalog(self.ap, page=page, page_size=page_size)
             return self.success(data=result)
 
         @self.route('/plugins/search', methods=['POST'], auth_type=group.AuthType.NONE)
@@ -25,13 +25,9 @@ class PluginRegistryGroup(group.RouterGroup):
         @self.route('/extensions/search', methods=['POST'], auth_type=group.AuthType.NONE)
         async def extension_search():
             body = await _body()
-            result = local_registry.search_plugins(
-                self.ap,
-                query=str(body.get('query') or ''),
-                component=str(body.get('component_filter') or ''),
-                page=int(body.get('page') or 1),
-                page_size=int(body.get('page_size') or 24),
-            )
+            if str(body.get('type_filter') or '') in ('mcp', 'skill'):
+                return self.success(data={'extensions': [], 'total': 0})
+            result = await _catalog(self.ap, body)
             return self.success(data={'extensions': result['plugins'], 'total': result['total']})
 
         @self.route('/mcps/search', methods=['POST'], auth_type=group.AuthType.NONE)
@@ -100,7 +96,57 @@ class PluginRegistryGroup(group.RouterGroup):
             plugin = local_registry.find_plugin(self.ap, author, plugin_name)
             if plugin is None:
                 return self.http_status(404, -1, 'plugin not found')
-            return self.success(data={'plugin': {key: value for key, value in plugin.items() if key != '_directory'}})
+            public = {key: value for key, value in plugin.items() if key != '_directory'}
+            counts = await marketplace_likes.counts(self.ap)
+            local_registry.apply_like_counts([public], counts)
+            return self.success(data={'plugin': public})
+
+        @self.route('/tags', methods=['GET'], auth_type=group.AuthType.NONE)
+        async def tags():
+            return self.success(data={'tags': local_registry.marketplace_tags(self.ap)})
+
+        @self.route('/recommendation-lists', methods=['GET'], auth_type=group.AuthType.NONE)
+        async def recommendation_lists():
+            counts = await marketplace_likes.counts(self.ap)
+            return self.success(data={'lists': local_registry.recommendation_lists(self.ap, counts)})
+
+        @self.route('/extensions/likes/status', methods=['POST'], auth_type=group.AuthType.NONE)
+        async def like_status():
+            body = await _body()
+            try:
+                extensions = await marketplace_likes.liked(self.ap, body.get('fingerprint'))
+            except ValueError:
+                return self.http_status(400, -1, 'fingerprint')
+            return self.success(data={'extensions': extensions})
+
+        @self.route(
+            '/extensions/<extension_type>/<author>/<name>/like',
+            methods=['PUT'],
+            auth_type=group.AuthType.NONE,
+        )
+        async def like(extension_type: str, author: str, name: str):
+            if local_registry.find_plugin(self.ap, author, name) is None:
+                return self.http_status(404, -1, 'plugin not found')
+            body = await _body()
+            try:
+                total = await marketplace_likes.set_like(
+                    self.ap,
+                    extension_type,
+                    author,
+                    name,
+                    body.get('fingerprint'),
+                    bool(body.get('liked')),
+                )
+            except ValueError:
+                return self.http_status(400, -1, 'fingerprint')
+            return self.success(
+                data={
+                    'type': extension_type,
+                    'extension_id': f'{author}/{name}',
+                    'liked': bool(body.get('liked')),
+                    'like_count': total,
+                }
+            )
 
 
 async def _body() -> dict:
@@ -108,12 +154,22 @@ async def _body() -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
-async def _search(ap) -> dict:
-    body = await _body()
+async def _catalog(ap, body: dict | None = None, *, page: int | None = None, page_size: int | None = None) -> dict:
+    payload = body or {}
+    tags = payload.get('tags_filter') or []
+    counts = await marketplace_likes.counts(ap)
     return local_registry.search_plugins(
         ap,
-        query=str(body.get('query') or ''),
-        component=str(body.get('component_filter') or ''),
-        page=int(body.get('page') or 1),
-        page_size=int(body.get('page_size') or 24),
+        query=str(payload.get('query') or ''),
+        component=str(payload.get('component_filter') or ''),
+        tags_filter=[str(tag) for tag in tags] if isinstance(tags, list) else [],
+        sort_by=str(payload.get('sort_by') or 'hot_score'),
+        sort_order=str(payload.get('sort_order') or 'DESC'),
+        like_counts=counts,
+        page=int(page if page is not None else payload.get('page') or 1),
+        page_size=int(page_size if page_size is not None else payload.get('page_size') or 24),
     )
+
+
+async def _search(ap) -> dict:
+    return await _catalog(ap, await _body())
