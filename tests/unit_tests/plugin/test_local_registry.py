@@ -48,6 +48,44 @@ spec:
     assert local_registry.marketplace_tags(ap)[0]['tag'] == 'KnowledgeEngine'
 
 
+def test_runner_usages_come_from_component_manifests(tmp_path: Path):
+    directory = tmp_path / 'LocalAgent'
+    (directory / 'components' / 'runner').mkdir(parents=True)
+    (directory / 'components' / 'runner' / 'default.yaml').write_text(
+        """
+apiVersion: langbot/v1
+kind: Runner
+metadata:
+  name: default
+spec:
+  usages: [agent]
+""",
+        encoding='utf-8',
+    )
+    (directory / 'manifest.yaml').write_text(
+        """
+apiVersion: v1
+kind: Plugin
+metadata:
+  author: langbot-team
+  name: LocalAgent
+  version: 0.2.22
+spec:
+  components:
+    Runner:
+      fromDirs:
+        - path: components/runner/
+""",
+        encoding='utf-8',
+    )
+    ap = _Config(tmp_path)
+
+    agents = local_registry.search_plugins(ap, component='Runner', runner_usage='agent')
+    assert agents['total'] == 1
+    assert agents['plugins'][0]['runner_usages'] == ['agent']
+    assert local_registry.search_plugins(ap, component='Runner', runner_usage='event')['total'] == 0
+
+
 def test_local_market_filters_sorts_and_groups(tmp_path: Path):
     _write_plugin(tmp_path / 'Runner', 'yeahmobi', 'Agent', 'Runner', tags=['推荐'])
     _write_plugin(tmp_path / 'Engine', 'yeahmobi', 'Rag', 'KnowledgeEngine')

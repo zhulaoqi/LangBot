@@ -163,6 +163,7 @@ async def _catalog(ap, body: dict | None = None, *, page: int | None = None, pag
         query=str(payload.get('query') or ''),
         component=str(payload.get('component_filter') or ''),
         tags_filter=[str(tag) for tag in tags] if isinstance(tags, list) else [],
+        runner_usage=str(payload.get('runner_usage') or ''),
         sort_by=str(payload.get('sort_by') or 'hot_score'),
         sort_order=str(payload.get('sort_order') or 'DESC'),
         like_counts=counts,

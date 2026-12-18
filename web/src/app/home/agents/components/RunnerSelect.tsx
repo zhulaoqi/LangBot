@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 
 import { getCloudServiceClientSync, httpClient } from '@/app/infra/http';
+import { marketplaceBrowseUrl } from '@/app/infra/http/marketplaceUrl';
 import { useInstalledPluginIcon } from '@/app/infra/hooks/useInstalledPluginIcon';
 import type { IDynamicFormItemOption } from '@/app/infra/entities/form/dynamic';
 import type { PluginV4 } from '@/app/infra/entities/plugin';
@@ -413,8 +414,10 @@ export default function RunnerSelect({
           installed: 'plugins.installed',
           noInstalled: 'agents.commandProcessor.noPlugins',
           marketplace: 'plugins.marketplace',
-          marketUrl:
-            'https://space.langbot.app/market?type=plugin&component=Command',
+          marketUrl: marketplaceBrowseUrl({
+            type: 'plugin',
+            component: 'Command',
+          }),
           noMarketplace: 'agents.commandProcessor.noMarketplace',
           docs: 'agents.commandProcessor.docs',
           docsUrl: 'https://langbot.app/docs/zh/plugin/dev/components/command',
@@ -437,7 +440,11 @@ export default function RunnerSelect({
             usage === 'event'
               ? 'plugins.marketplace'
               : 'agents.marketplaceRunners',
-          marketUrl: `https://space.langbot.app/market?type=plugin&component=Runner&runner_usage=${usage}`,
+          marketUrl: marketplaceBrowseUrl({
+            type: 'plugin',
+            component: 'Runner',
+            runner_usage: usage,
+          }),
           noMarketplace: 'wizard.aiEngine.noMarketplaceRunners',
           docs:
             usage === 'event'

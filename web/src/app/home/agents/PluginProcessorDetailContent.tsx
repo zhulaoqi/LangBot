@@ -17,6 +17,7 @@ import type {
   ProcessorRunEvent,
 } from '@/app/infra/entities/api';
 import { httpClient } from '@/app/infra/http/HttpClient';
+import { marketplaceBrowseUrl } from '@/app/infra/http/marketplaceUrl';
 import { Button } from '@/components/ui/button';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import { Badge } from '@/components/ui/badge';
@@ -121,7 +122,11 @@ export default function PluginProcessorDetailContent({
         description: t('guidedTour.pluginProcessor.select.description'),
         onEnter: () => setActiveTab('config'),
         action: {
-          href: 'https://space.langbot.app/market?type=plugin&component=Runner&runner_usage=event',
+          href: marketplaceBrowseUrl({
+            type: 'plugin',
+            component: 'Runner',
+            runner_usage: 'event',
+          }),
           label: t('guidedTour.runner.select.action'),
         },
       },

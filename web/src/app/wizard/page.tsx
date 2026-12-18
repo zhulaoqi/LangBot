@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 
 import { httpClient } from '@/app/infra/http/HttpClient';
+import { marketplaceBrowseUrl } from '@/app/infra/http/marketplaceUrl';
 import { useInstalledPluginIcon } from '@/app/infra/hooks/useInstalledPluginIcon';
 import {
   systemInfo,
@@ -2451,7 +2452,10 @@ function StepAIEngine({
       <div className="flex justify-center">
         <Button variant="outline" size="sm" asChild>
           <a
-            href="https://space.langbot.app/market?type=plugin&component=Runner"
+            href={marketplaceBrowseUrl({
+              type: 'plugin',
+              component: 'Runner',
+            })}
             target="_blank"
             rel="noopener noreferrer"
           >

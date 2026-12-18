@@ -17,6 +17,7 @@ import {
 import type { KnowledgeEngine } from '@/app/infra/entities/api';
 import type { PluginV4 } from '@/app/infra/entities/plugin';
 import { getCloudServiceClientSync } from '@/app/infra/http';
+import { marketplaceBrowseUrl } from '@/app/infra/http/marketplaceUrl';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import {
   InstallStage,
@@ -34,8 +35,12 @@ import {
   subscribePendingKnowledgeEngineInstall,
 } from './knowledge-engine-marketplace';
 
-const KNOWLEDGE_ENGINE_MARKETPLACE_URL =
-  'https://space.langbot.app/market?type=plugin&component=KnowledgeEngine';
+function knowledgeEngineMarketplaceUrl() {
+  return marketplaceBrowseUrl({
+    type: 'plugin',
+    component: 'KnowledgeEngine',
+  });
+}
 
 function installErrorMessage(
   error: unknown,
@@ -410,7 +415,7 @@ export default function KnowledgeEngineSelect({
                 {t('knowledge.marketplaceEngines')}
               </span>
               <a
-                href={KNOWLEDGE_ENGINE_MARKETPLACE_URL}
+                href={knowledgeEngineMarketplaceUrl()}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:bg-accent"

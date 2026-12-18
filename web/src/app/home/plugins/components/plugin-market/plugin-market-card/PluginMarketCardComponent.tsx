@@ -28,6 +28,7 @@ import {
   toggleMarketplaceExtensionLike,
 } from '../marketplace-likes';
 
+import { marketplaceDetailUrl } from '@/app/infra/http/marketplaceUrl';
 import { uiLocale } from '@/i18n/locale';
 export default function PluginMarketCardComponent({
   cardVO,
@@ -50,7 +51,10 @@ export default function PluginMarketCardComponent({
   const [likeCount, setLikeCount] = useState(cardVO.likeCount);
   const [isLiking, setIsLiking] = useState(false);
 
-  const pluginDetailUrl = `https://space.langbot.app/market/${cardVO.author}/${cardVO.pluginName}`;
+  const pluginDetailUrl = marketplaceDetailUrl(
+    cardVO.author,
+    cardVO.pluginName,
+  );
 
   const isDeprecated = (() => {
     if (!cardVO.components) return false;
@@ -311,20 +315,22 @@ export default function PluginMarketCardComponent({
               )}
               <span className="text-xs tabular-nums">{likeCount}</span>
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              title={t('market.viewDetails')}
-              aria-label={t('market.viewDetails')}
-              className="h-7 w-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-              onClick={(e) => {
-                e.stopPropagation();
-                window.open(pluginDetailUrl, '_blank');
-              }}
-            >
-              <ExternalLink className="h-4 w-4" />
-            </Button>
+            {pluginDetailUrl && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                title={t('market.viewDetails')}
+                aria-label={t('market.viewDetails')}
+                className="h-7 w-7 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.open(pluginDetailUrl, '_blank');
+                }}
+              >
+                <ExternalLink className="h-4 w-4" />
+              </Button>
+            )}
             {cardVO.githubURL && (
               <Button
                 type="button"

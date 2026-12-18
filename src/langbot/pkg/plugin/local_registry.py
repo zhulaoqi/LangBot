@@ -39,6 +39,7 @@ _COMPONENT_LABELS = {
     'Webhook': {'en_US': 'Webhooks', 'zh_Hans': 'Webhook'},
 }
 _LIST_ORDER = list(_COMPONENT_LABELS)
+_RUNNER_USAGES = ('agent', 'event')
 
 _README_NAMES = {
     'zh-Hans': ('readme/README_zh_Hans.md', 'README.md'),
@@ -101,6 +102,54 @@ def _component_counts(manifest: dict) -> dict[str, int]:
     return counts
 
 
+def _component_paths(directory: Path, group: dict) -> list[Path]:
+    paths: list[Path] = []
+    for item in group.get('fromFiles') or []:
+        relative = item if isinstance(item, str) else item.get('path') if isinstance(item, dict) else ''
+        if relative:
+            paths.append(directory / str(relative))
+    for item in group.get('fromDirs') or []:
+        relative = item if isinstance(item, str) else item.get('path') if isinstance(item, dict) else ''
+        folder = directory / str(relative) if relative else None
+        if folder is not None and folder.is_dir():
+            paths.extend(sorted(folder.glob('*.yaml')))
+            paths.extend(sorted(folder.glob('*.yml')))
+    return paths
+
+
+def _runner_usages(manifest: dict, directory: Path) -> list[str]:
+    """Product usages declared by this plugin's Runner components.
+
+    The Agent and event pickers only offer a plugin when this list contains
+    the usage they are choosing for. Counts in the plugin manifest are not
+    enough.
+    """
+
+    components = (manifest.get('spec') or {}).get('components') or {}
+    group = components.get('Runner') if isinstance(components, dict) else None
+    if not isinstance(group, dict):
+        return []
+    usages: list[str] = []
+    for path in _component_paths(directory, group):
+        if not path.is_file():
+            continue
+        try:
+            loaded = yaml.safe_load(path.read_text(encoding='utf-8'))
+        except (OSError, yaml.YAMLError):
+            continue
+        if not isinstance(loaded, dict) or loaded.get('kind') not in (None, 'Runner'):
+            continue
+        spec = loaded.get('spec') if isinstance(loaded.get('spec'), dict) else {}
+        declared = spec.get('usages')
+        if not isinstance(declared, list):
+            continue
+        for usage in declared:
+            text = str(usage)
+            if text in _RUNNER_USAGES and text not in usages:
+                usages.append(text)
+    return usages
+
+
 def _tags(manifest: dict, extra: list[str] | None = None) -> list[str]:
     metadata = manifest.get('metadata') or {}
     raw = metadata.get('tags')
@@ -135,6 +184,7 @@ def _record(manifest: dict, directory: Path, extra_tags: list[str] | None = None
         'latest_version': str(metadata.get('version') or '0.0.0'),
         'compatible_version': str(metadata.get('version') or '0.0.0'),
         'components': _component_counts(manifest),
+        'runner_usages': _runner_usages(manifest, directory),
         'status': 'live',
         'created_at': modified,
         'updated_at': modified,
@@ -184,8 +234,16 @@ def _public(record: dict) -> dict:
     return {key: value for key, value in record.items() if not key.startswith('_')}
 
 
-def _matches(record: dict, query: str, component: str, tags_filter: list[str] | None = None) -> bool:
+def _matches(
+    record: dict,
+    query: str,
+    component: str,
+    tags_filter: list[str] | None = None,
+    runner_usage: str = '',
+) -> bool:
     if component and component not in (record.get('components') or {}):
+        return False
+    if runner_usage and runner_usage not in (record.get('runner_usages') or []):
         return False
     if tags_filter:
         owned = set(record.get('tags') or [])
@@ -231,6 +289,7 @@ def search_plugins(
     query: str = '',
     component: str = '',
     tags_filter: list[str] | None = None,
+    runner_usage: str = '',
     sort_by: str = 'hot_score',
     sort_order: str = 'DESC',
     like_counts: dict[tuple[str, str, str], int] | None = None,
@@ -238,10 +297,9 @@ def search_plugins(
     page_size: int = 24,
 ) -> dict:
     selected = [str(tag) for tag in (tags_filter or []) if str(tag).strip()]
+    usage = str(runner_usage or '')
     matched = [
-        _public(item)
-        for item in _discover(package_root(ap))
-        if _matches(item, query, component, selected)
+        _public(item) for item in _discover(package_root(ap)) if _matches(item, query, component, selected, usage)
     ]
     apply_like_counts(matched, like_counts or {})
     reverse = str(sort_order or 'DESC').upper() != 'ASC'

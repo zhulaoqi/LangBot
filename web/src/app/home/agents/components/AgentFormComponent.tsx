@@ -30,6 +30,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { httpClient } from '@/app/infra/http/HttpClient';
+import { marketplaceBrowseUrl } from '@/app/infra/http/marketplaceUrl';
 import {
   Agent,
   AgentPlatformTool,
@@ -621,7 +622,11 @@ function AgentFormComponent(
         title: t('guidedTour.runner.select.title'),
         description: t('guidedTour.runner.select.description'),
         action: {
-          href: 'https://space.langbot.app/market?type=plugin&component=Runner&runner_usage=agent',
+          href: marketplaceBrowseUrl({
+            type: 'plugin',
+            component: 'Runner',
+            runner_usage: 'agent',
+          }),
           label: t('guidedTour.runner.select.action'),
         },
       },

@@ -36,13 +36,11 @@ import {
   parseDynamicFormItemType,
 } from '@/app/home/components/dynamic-form/DynamicFormItemConfig';
 import { UUID } from 'uuidjs';
+import { marketplaceBrowseUrl } from '@/app/infra/http/marketplaceUrl';
 import KnowledgeEngineSelect from './KnowledgeEngineSelect';
 import GuidedTour, {
   GuidedTourStep,
 } from '@/app/home/components/guided-tour/GuidedTour';
-
-const KNOWLEDGE_ENGINE_MARKETPLACE_URL =
-  'https://space.langbot.app/market?type=plugin&component=KnowledgeEngine';
 
 const getFormSchema = (t: (key: string) => string) =>
   z.object({
@@ -400,7 +398,10 @@ export default function KBForm({
         title: t('guidedTour.knowledge.engine.title'),
         description: t('guidedTour.knowledge.engine.description'),
         action: {
-          href: KNOWLEDGE_ENGINE_MARKETPLACE_URL,
+          href: marketplaceBrowseUrl({
+            type: 'plugin',
+            component: 'KnowledgeEngine',
+          }),
           label: t('guidedTour.knowledge.engine.action'),
         },
       },

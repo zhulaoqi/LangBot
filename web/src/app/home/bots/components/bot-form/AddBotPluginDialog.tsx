@@ -10,6 +10,7 @@ import {
 import { toast } from 'sonner';
 import type { PluginV4 } from '@/app/infra/entities/plugin';
 import { getCloudServiceClientSync, httpClient } from '@/app/infra/http';
+import { marketplaceBrowseUrl } from '@/app/infra/http/marketplaceUrl';
 import { isNewerVersion } from '@/app/utils/versionCompare';
 import { extractI18nObject } from '@/i18n/I18nProvider';
 import {
@@ -517,7 +518,7 @@ export default function AddBotPluginDialog({
               className="w-full text-xs text-muted-foreground hover:text-foreground"
             >
               <a
-                href="https://space.langbot.app/market?type=plugin"
+                href={marketplaceBrowseUrl({ type: 'plugin' })}
                 target="_blank"
                 rel="noopener noreferrer"
               >
