@@ -1,10 +1,11 @@
-"""Marketplace-shaped routes backed by the local plugin directory."""
+"""Marketplace-shaped routes backed by the local plugin directory and the OSS mirror."""
 
 from __future__ import annotations
 
 import quart
 
-from .....plugin import local_registry, marketplace_likes
+from .....plugin import local_registry, marketplace_likes, marketplace_sync
+from ...authz import Permission
 from .. import group
 
 
@@ -15,7 +16,7 @@ class PluginRegistryGroup(group.RouterGroup):
         async def plugins():
             page = int(quart.request.args.get('page') or 1)
             page_size = int(quart.request.args.get('page_size') or 100)
-            result = await _catalog(self.ap, page=page, page_size=page_size)
+            result = await _catalog(self.ap, page=page, page_size=page_size, type_filter='plugin')
             return self.success(data=result)
 
         @self.route('/plugins/search', methods=['POST'], auth_type=group.AuthType.NONE)
@@ -25,18 +26,64 @@ class PluginRegistryGroup(group.RouterGroup):
         @self.route('/extensions/search', methods=['POST'], auth_type=group.AuthType.NONE)
         async def extension_search():
             body = await _body()
-            if str(body.get('type_filter') or '') in ('mcp', 'skill'):
-                return self.success(data={'extensions': [], 'total': 0})
             result = await _catalog(self.ap, body)
             return self.success(data={'extensions': result['plugins'], 'total': result['total']})
 
         @self.route('/mcps/search', methods=['POST'], auth_type=group.AuthType.NONE)
         async def mcp_search():
-            return self.success(data={'mcps': [], 'total': 0})
+            body = await _body()
+            body['type_filter'] = 'mcp'
+            result = await _catalog(self.ap, body)
+            return self.success(data={'mcps': result['plugins'], 'total': result['total']})
 
         @self.route('/skills/search', methods=['POST'], auth_type=group.AuthType.NONE)
         async def skill_search():
-            return self.success(data={'skills': [], 'total': 0})
+            body = await _body()
+            body['type_filter'] = 'skill'
+            result = await _catalog(self.ap, body)
+            return self.success(data={'skills': result['plugins'], 'total': result['total']})
+
+        @self.route(
+            '/sync/preview',
+            methods=['POST'],
+            auth_type=group.AuthType.USER_TOKEN,
+            permission=Permission.RESOURCE_MANAGE,
+        )
+        async def sync_preview(request_context):
+            del request_context
+            try:
+                return self.success(data=await marketplace_sync.preview(self.ap))
+            except Exception as exc:
+                return self.http_status(502, -1, str(exc)[:200] or 'marketplace sync failed')
+
+        @self.route(
+            '/sync',
+            methods=['POST'],
+            auth_type=group.AuthType.USER_TOKEN,
+            permission=Permission.RESOURCE_MANAGE,
+        )
+        async def sync_start(request_context):
+            del request_context
+            body = await _body()
+            try:
+                return self.success(data=await marketplace_sync.begin_sync(self.ap, body.get('items') or []))
+            except marketplace_sync.MirrorStorageError as exc:
+                return self.http_status(503, -1, str(exc))
+            except ValueError as exc:
+                return self.http_status(400, -1, str(exc))
+
+        @self.route(
+            '/sync/<job_id>',
+            methods=['GET'],
+            auth_type=group.AuthType.USER_TOKEN,
+            permission=Permission.RESOURCE_MANAGE,
+        )
+        async def sync_status(request_context, job_id: str):
+            del request_context
+            job = await marketplace_sync.job_status(self.ap, job_id)
+            if job is None:
+                return self.http_status(404, -1, 'sync job not found')
+            return self.success(data=job)
 
         @self.route(
             '/plugins/<author>/<plugin_name>/resources/README',
@@ -51,7 +98,10 @@ class PluginRegistryGroup(group.RouterGroup):
                 str(quart.request.args.get('language') or 'zh-Hans'),
             )
             if text is None:
-                return self.http_status(404, -1, 'plugin not found')
+                mirrored = await marketplace_sync.find_record(self.ap, author, plugin_name)
+                if mirrored is None:
+                    return self.http_status(404, -1, 'plugin not found')
+                text = ''
             return self.success(data={'readme': text})
 
         @self.route(
@@ -73,10 +123,14 @@ class PluginRegistryGroup(group.RouterGroup):
         async def versions(author: str, plugin_name: str):
             plugin = local_registry.find_plugin(self.ap, author, plugin_name)
             if plugin is None:
+                plugin = await marketplace_sync.find_record(self.ap, author, plugin_name)
+            if plugin is None:
                 return self.http_status(404, -1, 'plugin not found')
             version = plugin['latest_version']
             return self.success(
-                data={'versions': [{'version': version, 'compatible': True, 'created_at': plugin['updated_at']}]}
+                data={
+                    'versions': [{'version': version, 'compatible': True, 'created_at': plugin.get('updated_at') or ''}]
+                }
             )
 
         @self.route(
@@ -88,6 +142,10 @@ class PluginRegistryGroup(group.RouterGroup):
             del version
             package = local_registry.package_bytes(self.ap, author, plugin_name)
             if package is None:
+                mirrored = await marketplace_sync.load_install_payload(self.ap, author, plugin_name)
+                if mirrored is not None and mirrored[0] == 'plugin' and isinstance(mirrored[1], bytes):
+                    package = mirrored[1]
+            if package is None:
                 return self.http_status(404, -1, 'plugin not found')
             return quart.Response(package, mimetype='application/zip')
 
@@ -95,20 +153,24 @@ class PluginRegistryGroup(group.RouterGroup):
         async def detail(author: str, plugin_name: str):
             plugin = local_registry.find_plugin(self.ap, author, plugin_name)
             if plugin is None:
+                plugin = await marketplace_sync.find_record(self.ap, author, plugin_name)
+            if plugin is None:
                 return self.http_status(404, -1, 'plugin not found')
-            public = {key: value for key, value in plugin.items() if key != '_directory'}
+            public = marketplace_sync.public_record(plugin)
             counts = await marketplace_likes.counts(self.ap)
             local_registry.apply_like_counts([public], counts)
             return self.success(data={'plugin': public})
 
         @self.route('/tags', methods=['GET'], auth_type=group.AuthType.NONE)
         async def tags():
-            return self.success(data={'tags': local_registry.marketplace_tags(self.ap)})
+            records = await marketplace_sync.combined_records(self.ap)
+            return self.success(data={'tags': local_registry.marketplace_tags(self.ap, records)})
 
         @self.route('/recommendation-lists', methods=['GET'], auth_type=group.AuthType.NONE)
         async def recommendation_lists():
             counts = await marketplace_likes.counts(self.ap)
-            return self.success(data={'lists': local_registry.recommendation_lists(self.ap, counts)})
+            records = await marketplace_sync.combined_records(self.ap)
+            return self.success(data={'lists': local_registry.recommendation_lists(self.ap, counts, records)})
 
         @self.route('/extensions/likes/status', methods=['POST'], auth_type=group.AuthType.NONE)
         async def like_status():
@@ -125,7 +187,10 @@ class PluginRegistryGroup(group.RouterGroup):
             auth_type=group.AuthType.NONE,
         )
         async def like(extension_type: str, author: str, name: str):
-            if local_registry.find_plugin(self.ap, author, name) is None:
+            if (
+                local_registry.find_plugin(self.ap, author, name) is None
+                and (await marketplace_sync.find_record(self.ap, author, name)) is None
+            ):
                 return self.http_status(404, -1, 'plugin not found')
             body = await _body()
             try:
@@ -154,10 +219,18 @@ async def _body() -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
-async def _catalog(ap, body: dict | None = None, *, page: int | None = None, page_size: int | None = None) -> dict:
+async def _catalog(
+    ap,
+    body: dict | None = None,
+    *,
+    page: int | None = None,
+    page_size: int | None = None,
+    type_filter: str | None = None,
+) -> dict:
     payload = body or {}
     tags = payload.get('tags_filter') or []
     counts = await marketplace_likes.counts(ap)
+    records = await marketplace_sync.combined_records(ap)
     return local_registry.search_plugins(
         ap,
         query=str(payload.get('query') or ''),
@@ -169,6 +242,8 @@ async def _catalog(ap, body: dict | None = None, *, page: int | None = None, pag
         like_counts=counts,
         page=int(page if page is not None else payload.get('page') or 1),
         page_size=int(page_size if page_size is not None else payload.get('page_size') or 24),
+        records=records,
+        type_filter=str(type_filter if type_filter is not None else payload.get('type_filter') or ''),
     )
 
 

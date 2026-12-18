@@ -35,6 +35,7 @@ import { PluginMarketCardVO } from './plugin-market-card/PluginMarketCardVO';
 import { resolveInstalledState } from './marketplace-installed';
 import { useMarketplaceInstalledIndex } from './useMarketplaceInstalledIndex';
 import { RecommendationLists } from './RecommendationLists';
+import MarketplaceSyncDialog from './MarketplaceSyncDialog';
 import { MarketChipRow, MarketTypeTiles } from './MarketTypeTiles';
 import type { RecommendationList } from './RecommendationLists';
 import {
@@ -763,6 +764,14 @@ function MarketPageContent({
               </SelectContent>
             </Select>
 
+            <MarketplaceSyncDialog
+              onSynced={() => {
+                fetchPlugins(1, !!searchQuery.trim(), true);
+                void fetchAvailableTags();
+                void fetchRecommendationLists();
+                void fetchTypeCounts();
+              }}
+            />
             {headerActions}
           </div>
         </div>

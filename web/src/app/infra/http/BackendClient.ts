@@ -1850,6 +1850,44 @@ export class BackendClient extends BaseHttpClient {
     return this.postFile('/api/v1/skills/install/upload', formData);
   }
 
+  public previewMarketplaceSync(): Promise<{
+    missing: Array<{
+      type: 'plugin' | 'mcp' | 'skill';
+      author: string;
+      name: string;
+      label?: Record<string, string>;
+      description?: Record<string, string>;
+      latest_version?: string;
+      install_count?: number;
+    }>;
+    cloud_total: number;
+    owned_total: number;
+    storage_ready: boolean;
+    storage_message: string;
+  }> {
+    return this.post('/api/v1/marketplace/sync/preview', {}, { timeout: 60000 });
+  }
+
+  public startMarketplaceSync(
+    items: Array<{ type: string; author: string; name: string }>,
+  ): Promise<{ id: string; status: string; total: number }> {
+    return this.post('/api/v1/marketplace/sync', { items });
+  }
+
+  public getMarketplaceSync(
+    jobId: string,
+  ): Promise<{
+    id: string;
+    status: 'running' | 'done' | 'failed';
+    total: number;
+    done: number;
+    synced: unknown[];
+    failed: Array<{ type: string; author: string; name: string; error: string }>;
+    error?: string;
+  }> {
+    return this.get(`/api/v1/marketplace/sync/${jobId}`);
+  }
+
   public installPluginFromMarketplace(
     author: string,
     name: string,

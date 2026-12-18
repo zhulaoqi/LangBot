@@ -2519,16 +2519,32 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
     ) -> tuple[bytes | None, str | None]:
         """Return a plugin package, or install an MCP/skill and return none."""
 
-        from .local_registry import is_local_registry, package_bytes
+        from .local_registry import find_plugin, is_local_registry, package_bytes
+        from .marketplace_sync import load_install_payload
 
         if is_local_registry(self.ap):
             package = package_bytes(self.ap, plugin_author, plugin_name)
-            if package is None:
+            if package is not None:
+                plugin = find_plugin(self.ap, plugin_author, plugin_name) or {}
+                return package, str(plugin.get('latest_version') or version or '')
+            mirrored = await load_install_payload(self.ap, plugin_author, plugin_name)
+            if mirrored is None:
                 raise ValueError(f'Plugin {plugin_author}/{plugin_name} is not in the local registry')
-            from .local_registry import find_plugin
-
-            plugin = find_plugin(self.ap, plugin_author, plugin_name) or {}
-            return package, str(plugin.get('latest_version') or version or '')
+            kind, payload, mirrored_version = mirrored
+            if kind == 'mcp':
+                usage.install_source.set('market')
+                await self._install_mcp_from_marketplace(execution_context, payload, task_context)
+                return None, None
+            if kind == 'skill':
+                usage.install_source.set('market')
+                await self._install_skill_from_zip(
+                    execution_context,
+                    payload,
+                    f'{plugin_author}-{plugin_name}',
+                    task_context,
+                )
+                return None, None
+            return payload, str(mirrored_version or version or '')
 
         space_url = self.ap.instance_config.data.get('space', {}).get('url', 'https://space.langbot.app').rstrip('/')
         async with httpx.AsyncClient(

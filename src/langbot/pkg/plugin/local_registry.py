@@ -278,9 +278,11 @@ def _sort_value(record: dict, sort_by: str):
 def apply_like_counts(plugins: list[dict], counts: dict[tuple[str, str, str], int]) -> None:
     for plugin in plugins:
         key = (str(plugin.get('type') or 'plugin'), str(plugin['author']), str(plugin['name']))
-        likes = int(counts.get(key, 0))
-        plugin['like_count'] = likes
-        plugin['hot_score'] = int(plugin.get('install_count') or 0) + likes
+        # A missing row means nobody here has liked it. Keep the count the
+        # record already carries (a mirrored cloud catalog has its own).
+        if key in counts:
+            plugin['like_count'] = int(counts[key])
+        plugin['hot_score'] = int(plugin.get('install_count') or 0) + int(plugin.get('like_count') or 0)
 
 
 def search_plugins(
@@ -295,12 +297,16 @@ def search_plugins(
     like_counts: dict[tuple[str, str, str], int] | None = None,
     page: int = 1,
     page_size: int = 24,
+    records: list[dict] | None = None,
+    type_filter: str = '',
 ) -> dict:
     selected = [str(tag) for tag in (tags_filter or []) if str(tag).strip()]
     usage = str(runner_usage or '')
-    matched = [
-        _public(item) for item in _discover(package_root(ap)) if _matches(item, query, component, selected, usage)
-    ]
+    source = _discover(package_root(ap)) if records is None else records
+    kind = str(type_filter or '')
+    if kind in ('plugin', 'mcp', 'skill'):
+        source = [item for item in source if str(item.get('type') or 'plugin') == kind]
+    matched = [_public(item) for item in source if _matches(item, query, component, selected, usage)]
     apply_like_counts(matched, like_counts or {})
     reverse = str(sort_order or 'DESC').upper() != 'ASC'
     matched.sort(key=lambda item: (_sort_value(item, sort_by), str(item.get('name') or '')), reverse=reverse)
@@ -310,17 +316,22 @@ def search_plugins(
     return {'plugins': matched[start : start + page_size], 'total': len(matched)}
 
 
-def marketplace_tags(ap) -> list[dict]:
+def marketplace_tags(ap, records: list[dict] | None = None) -> list[dict]:
     seen: list[str] = []
-    for plugin in _discover(package_root(ap)):
+    source = _discover(package_root(ap)) if records is None else records
+    for plugin in source:
         for tag in plugin.get('tags') or []:
             if tag not in seen:
                 seen.append(tag)
     return [{'tag': tag, 'display_name': _COMPONENT_LABELS.get(tag, {'en_US': tag, 'zh_Hans': tag})} for tag in seen]
 
 
-def recommendation_lists(ap, like_counts: dict[tuple[str, str, str], int] | None = None) -> list[dict]:
-    plugins = [_public(item) for item in _discover(package_root(ap))]
+def recommendation_lists(
+    ap,
+    like_counts: dict[tuple[str, str, str], int] | None = None,
+    records: list[dict] | None = None,
+) -> list[dict]:
+    plugins = [_public(item) for item in (_discover(package_root(ap)) if records is None else records)]
     apply_like_counts(plugins, like_counts or {})
     lists = []
     for index, component in enumerate(_LIST_ORDER):

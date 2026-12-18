@@ -346,6 +346,12 @@ plugin:
     # "plugins" is /dianyi/app/langbot/plugins inside the image.
     registry: local
     package_root: plugins
+    # The market "同步云市场" button reads this URL. It does not use space.url,
+    # so SPACE__URL can stay empty and the plugin runtime is not pointed at Space.
+    # Packages are written to storage.s3 (STORAGE__S3__ENDPOINT_URL and the key pair).
+    marketplace_sync:
+        source_url: 'https://space.langbot.app'
+        prefix: marketplace-mirror
     # Console debug endpoint; its port is also passed to Core-managed Runtime
     # subprocesses as --ws-debug-port so a second Core
     # instance can listen elsewhere without Address already in use.
