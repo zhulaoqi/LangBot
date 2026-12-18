@@ -689,6 +689,15 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
             + 5.0
         )
 
+    async def _pin_legacy_plugin_tree(self, binding) -> None:
+        """Open the pre-v4 data/plugins tree for one Workspace only."""
+
+        execution_context = self._execution_from_binding(binding)
+        bridge = self._legacy_oss_bridge_binding(execution_context)
+        runtime_handler = self._runtime_handler()
+        with runtime_handler.installation_scope(bridge):
+            await runtime_handler.list_plugins()
+
     def _legacy_oss_bridge_binding(self, execution_context: ExecutionContext) -> InstallationBinding:
         seed = f'langbot:oss-plugin-bridge:{execution_context.instance_uuid}:{execution_context.workspace_uuid}'
         return InstallationBinding(
@@ -1139,6 +1148,14 @@ class PluginRuntimeConnector(ManagedRuntimeConnector):
                             continue
             if not local_bindings:
                 local_bindings = [await workspace_service.get_local_execution_binding()]
+            if len(local_bindings) > 1:
+                # Pin the legacy data/plugins tree to the first Workspace, then
+                # replay every Workspace the same way the shared Runtime does.
+                await self._pin_legacy_plugin_tree(local_bindings[0])
+                await self.reconcile_projected_workspaces(
+                    self._execution_from_binding(binding) for binding in local_bindings
+                )
+                return
             execution_context = self._execution_from_binding(local_bindings[0])
             bridge = self._legacy_oss_bridge_binding(execution_context)
             # One fully-bound action releases the SDK's deliberately retained

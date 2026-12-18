@@ -509,7 +509,7 @@ async def test_control_handler_rejects_tenant_action_without_complete_binding():
     assert handler.context.workspace_binding is None
 
 
-async def test_control_handler_rejects_cross_instance_and_cross_workspace_actions():
+async def test_control_handler_keeps_legacy_pin_and_accepts_another_workspace():
     handler, _manager = _handler()
 
     async with ProtocolSession(handler) as session:
@@ -538,8 +538,13 @@ async def test_control_handler_rejects_cross_instance_and_cross_workspace_action
     assert accepted["code"] == 0
     assert cross_instance["code"] == 1
     assert "does not match Runtime instance" in cross_instance["message"]
-    assert cross_workspace["code"] == 1
-    assert "cannot dispatch another Workspace safely" in cross_workspace["message"]
+    assert cross_workspace["code"] == 0
+    assert handler.context.workspace_binding is not None
+    assert handler.context.workspace_binding.workspace_uuid == "workspace-a"
+    assert (
+        handler.context._installation_bindings["installation-2"].workspace_uuid
+        == "workspace-b"
+    )
 
 
 async def test_control_handler_rejects_changed_installation_revision_or_artifact():

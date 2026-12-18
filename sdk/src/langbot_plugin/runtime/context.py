@@ -56,11 +56,11 @@ class RuntimeContext:
         self.closing = False
         self._runtime_configuration_ready = asyncio.Event()
 
-        # Compatibility fence for the still-global PluginManager. It is not
+        # Compatibility fence for the still-global data/plugins tree. It is not
         # the control connection identity and is never populated by the
         # instance-scoped handshake. The first authorized tenant action pins
-        # this legacy manager to one Workspace/generation; another Workspace
-        # fails closed until manager dispatch is installation-scoped.
+        # that legacy tree to one Workspace. Later installations in other
+        # Workspaces are recorded on their own binding and do not move the pin.
         self._legacy_workspace_binding: ActionContext | None = None
         self._workspace_binding_ready = asyncio.Event()
         self._installation_bindings: dict[str, InstallationBinding] = {}
@@ -310,10 +310,11 @@ class RuntimeContext:
         self,
         action_context: ActionContext | dict,
     ) -> ActionContext:
-        """Pin the legacy global manager to one Workspace/generation.
+        """Pin the legacy data/plugins manager to one Workspace/generation.
 
         New control handshakes must not call this method. It remains only for
-        the pre-installation-scoped manager and is intentionally fail-closed.
+        the pre-installation-scoped manager. A second Workspace does not move
+        this pin; its installations are tracked separately.
         """
 
         binding = ActionContext.model_validate(action_context).without_installation()
@@ -339,9 +340,10 @@ class RuntimeContext:
     ) -> InstallationBinding:
         """Authorize one explicit tenant action against immutable fences.
 
-        This first slice deliberately keeps the existing manager constrained to
-        one Workspace. Multiple installations in that Workspace are accepted,
-        but each installation UUID is permanently pinned to its complete tuple.
+        Multiple installations are accepted, including installations that
+        belong to another Workspace. The legacy data/plugins pin stays on the
+        first Workspace. Each installation UUID is permanently pinned to its
+        complete tuple.
         """
 
         binding = InstallationBinding.model_validate(action_context)
@@ -358,9 +360,14 @@ class RuntimeContext:
         if existing is None:
             if self.runtime_profile != "oss_dev":
                 raise ValueError("Plugin installation is not present in desired state")
-            # Compatibility for the legacy OSS manager only. Shared profile
-            # installations must arrive through apply/reconcile first.
-            self.bind_workspace(binding)
+            # The legacy data/plugins tree stays on the first Workspace.
+            # Another Workspace's installation is recorded without moving that pin.
+            legacy = ActionContext.model_validate(binding).without_installation()
+            if (
+                self._legacy_workspace_binding is None
+                or self._legacy_workspace_binding == legacy
+            ):
+                self.bind_workspace(binding)
             self._installation_bindings[binding.installation_uuid] = binding
         return binding
 
