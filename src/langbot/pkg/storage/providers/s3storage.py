@@ -68,29 +68,47 @@ class S3StorageProvider(provider.StorageProvider):
         self.ap.logger.error('%s failed (%s)', operation, type(error).__name__)
 
     def _ensure_bucket(self) -> None:
-        """Probe/create the bucket without blocking the application event loop."""
+        """Probe/create the bucket without blocking the application event loop.
+
+        A missing bucket is not always a 404. Several S3-compatible services
+        answer HeadBucket with 403 so callers cannot tell whether the name
+        exists. That response still means this process should create it.
+        """
 
         try:
             self.s3_client.head_bucket(Bucket=self.bucket_name)
         except ClientError as e:
-            error_code = e.response['Error']['Code']
-            if error_code == '404':
-                # Bucket doesn't exist, create it
-                try:
-                    region = getattr(getattr(self.s3_client, 'meta', None), 'region_name', None)
-                    options = (
-                        {'CreateBucketConfiguration': {'LocationConstraint': region}}
-                        if region and region != 'us-east-1'
-                        else {}
-                    )
-                    self.s3_client.create_bucket(Bucket=self.bucket_name, **options)
-                    self.ap.logger.info(f'Created S3 bucket: {self.bucket_name}')
-                except Exception as create_error:
-                    self._log_failure('S3 bucket creation', create_error)
-                    raise
-            else:
+            if not _bucket_is_absent(e):
                 self._log_failure('S3 bucket access', e)
                 raise
+            try:
+                region = getattr(getattr(self.s3_client, 'meta', None), 'region_name', None)
+                options = (
+                    {'CreateBucketConfiguration': {'LocationConstraint': region}}
+                    if region and region != 'us-east-1'
+                    else {}
+                )
+                self.s3_client.create_bucket(Bucket=self.bucket_name, **options)
+                self.ap.logger.info(f'Created S3 bucket: {self.bucket_name}')
+            except ClientError as create_error:
+                if _bucket_already_exists(create_error):
+                    return
+                self._log_failure('S3 bucket creation', create_error)
+                raise
+            except Exception as create_error:
+                self._log_failure('S3 bucket creation', create_error)
+                raise
+
+
+def _bucket_is_absent(error: ClientError) -> bool:
+    code = str(error.response.get('Error', {}).get('Code', ''))
+    status = error.response.get('ResponseMetadata', {}).get('HTTPStatusCode')
+    return code in {'404', 'NoSuchBucket', 'NotFound', '403', 'Forbidden', 'AccessDenied'} or status in {403, 404}
+
+
+def _bucket_already_exists(error: ClientError) -> bool:
+    code = str(error.response.get('Error', {}).get('Code', ''))
+    return code in {'BucketAlreadyOwnedByYou', 'BucketAlreadyExists'}
 
     async def save(
         self,

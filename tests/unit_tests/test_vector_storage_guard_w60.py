@@ -27,12 +27,18 @@ from langbot.pkg.vector.vdbs.seekdb import SeekDBVectorDatabase
 
 def test_runtime_cache_limit_normalizes_invalid_and_small_values():
     assert runtime_cache_limit(SimpleNamespace(instance_config=SimpleNamespace(data={}))) == 1024
-    assert runtime_cache_limit(
-        SimpleNamespace(instance_config=SimpleNamespace(data={'vdb': {'runtime_cache_limit': '0'}}))
-    ) == 1
-    assert runtime_cache_limit(
-        SimpleNamespace(instance_config=SimpleNamespace(data={'vdb': {'runtime_cache_limit': 'not-an-int'}}))
-    ) == 1024
+    assert (
+        runtime_cache_limit(
+            SimpleNamespace(instance_config=SimpleNamespace(data={'vdb': {'runtime_cache_limit': '0'}}))
+        )
+        == 1
+    )
+    assert (
+        runtime_cache_limit(
+            SimpleNamespace(instance_config=SimpleNamespace(data={'vdb': {'runtime_cache_limit': 'not-an-int'}}))
+        )
+        == 1024
+    )
 
 
 def test_bounded_caches_refresh_existing_keys_before_eviction():
@@ -71,11 +77,12 @@ def test_filter_normalization_and_alias_stripping_keep_operator_values():
 
 
 def test_milvus_expression_handles_aliases_numeric_literals_and_escaping():
-    assert _build_milvus_expr(
-        {'uuid': {'$in': ['a', 'b']}, 'file_id': {'$gte': 3}, 'ignored': 'x'}
-    ) == 'chunk_uuid in ["a", "b"] and file_id >= 3'
+    assert (
+        _build_milvus_expr({'uuid': {'$in': ['a', 'b']}, 'file_id': {'$gte': 3}, 'ignored': 'x'})
+        == 'chunk_uuid in ["a", "b"] and file_id >= 3'
+    )
     assert _milvus_literal(r'C:\tmp\fixture') == '"C:\\\\tmp\\\\fixture"'
-    assert _milvus_literal('test "quoted"') == '"test \\\"quoted\\\""'
+    assert _milvus_literal('test "quoted"') == '"test \\"quoted\\""'
     assert MilvusVectorDatabase._normalize_collection_name('123-a') == 'kb_123_a'
     assert MilvusVectorDatabase._normalize_collection_name('_fixture') == '_fixture'
 
@@ -111,9 +118,7 @@ def test_pgvector_conditions_use_backend_alias_and_each_comparison_operator():
 
 
 def test_qdrant_filter_separates_positive_and_negative_conditions():
-    result = _build_qdrant_filter(
-        {'file_id': 'file-a', 'status': {'$ne': 'deleted'}, 'created_at': {'$lte': 10}}
-    )
+    result = _build_qdrant_filter({'file_id': 'file-a', 'status': {'$ne': 'deleted'}, 'created_at': {'$lte': 10}})
     assert len(result.must) == 2
     assert len(result.must_not) == 1
     assert result.must[0].match.value == 'file-a'
@@ -189,9 +194,6 @@ def test_s3_load_sync_closes_body_and_enforces_declared_and_actual_limits():
 
 
 def test_s3_ensure_bucket_creates_only_for_not_found():
-    provider = object.__new__(S3StorageProvider)
-    provider.bucket_name = 'fixture-bucket'
-    provider.ap = SimpleNamespace(logger=Mock())
     created = []
 
     class MissingClient:
@@ -201,6 +203,28 @@ def test_s3_ensure_bucket_creates_only_for_not_found():
         def create_bucket(self, **kwargs):
             created.append(kwargs)
 
-    provider.s3_client = MissingClient()
-    provider._ensure_bucket()
+    provider = SimpleNamespace(
+        bucket_name='fixture-bucket', ap=SimpleNamespace(logger=Mock()), s3_client=MissingClient()
+    )
+    S3StorageProvider._ensure_bucket(provider)
+    assert created == [{'Bucket': 'fixture-bucket'}]
+
+
+def test_s3_ensure_bucket_creates_when_head_is_forbidden():
+    created = []
+
+    class ForbiddenClient:
+        def head_bucket(self, **kwargs):
+            raise ClientError(
+                {'Error': {'Code': '403', 'Message': 'Forbidden'}, 'ResponseMetadata': {'HTTPStatusCode': 403}},
+                'HeadBucket',
+            )
+
+        def create_bucket(self, **kwargs):
+            created.append(kwargs)
+
+    provider = SimpleNamespace(
+        bucket_name='fixture-bucket', ap=SimpleNamespace(logger=Mock()), s3_client=ForbiddenClient()
+    )
+    S3StorageProvider._ensure_bucket(provider)
     assert created == [{'Bucket': 'fixture-bucket'}]
